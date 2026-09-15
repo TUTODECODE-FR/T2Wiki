@@ -1,0 +1,265 @@
+[
+  {
+    "id": "linux-basics",
+    "title": "Linux : Le Pouvoir du Terminal",
+    "description": "Maîtrisez le système qui fait tourner 96% des serveurs mondiaux. Du premier pwd au scripting avancé.",
+    "category": "linux",
+    "level": "beginner",
+    "duration": "6h",
+    "keywords": [
+      "linux",
+      "terminal",
+      "bash",
+      "commandes",
+      "sysadmin"
+    ]
+  },
+  {
+    "id": "docker-intro",
+    "title": "Docker : Déployer Sans Friction",
+    "description": "L'outil qui a sauvé des milliers de développeurs du cauchemar 'Ça marche sur ma machine'. Conteneurisation from scratch.",
+    "category": "devops",
+    "level": "intermediate",
+    "duration": "4h",
+    "keywords": [
+      "docker",
+      "conteneurs",
+      "devops",
+      "deploiement",
+      "microservices"
+    ]
+  },
+  {
+    "id": "git-github",
+    "title": "Git & GitHub : Maîtriser le Temps",
+    "description": "Ne perdez plus jamais votre code. Apprenez le versioning qui sauve des carrières et des projets.",
+    "category": "devops",
+    "level": "beginner",
+    "duration": "3h",
+    "keywords": [
+      "git",
+      "github",
+      "versioning",
+      "collaboration",
+      "branches"
+    ]
+  },
+  {
+    "id": "sql-basics",
+    "title": "SQL : Parler aux Bases de Données",
+    "description": "Apprenez le langage universel des données. De SELECT * aux requêtes optimisées qui ne font pas pleurer le DBA.",
+    "category": "sql",
+    "level": "beginner",
+    "duration": "4h",
+    "keywords": [
+      "sql",
+      "database",
+      "mysql",
+      "postgresql",
+      "requetes"
+    ]
+  },
+  {
+    "id": "python-basics",
+    "title": "Python : Le Couteau Suisse du Code",
+    "description": "Le langage le plus populaire au monde. De l'automatisation simple à l'IA avancée, Python fait tout.",
+    "category": "python",
+    "level": "beginner",
+    "duration": "5h",
+    "keywords": [
+      "python",
+      "programmation",
+      "scripting",
+      "ia",
+      "data"
+    ]
+  },
+  {
+    "id": "javascript-modern",
+    "title": "JavaScript Moderne : Maîtriser le Web",
+    "description": "Le seul langage du navigateur. ES6+, async/await, et les patterns qui font la différence entre junior et senior.",
+    "category": "javascript",
+    "level": "intermediate",
+    "duration": "5h",
+    "keywords": [
+      "javascript",
+      "es6",
+      "async",
+      "web",
+      "frontend"
+    ]
+  },
+  {
+    "id": "cybersecurity-basics",
+    "title": "Cybersécurité : Pense Comme un Hacker",
+    "description": "Comprends comment les attaques fonctionnent pour mieux te défendre. Du phishing aux injections SQL, visite l'autre côté du miroir.",
+    "category": "security",
+    "level": "beginner",
+    "duration": "5h",
+    "keywords": [
+      "cybersécurité",
+      "hacking",
+      "pentest",
+      "OWASP",
+      "CTF",
+      "injection",
+      "phishing"
+    ]
+  },
+  {
+    "id": "bash-scripting",
+    "title": "Bash : Automatise Tout, Ne Fais Plus Rien",
+    "description": "Scripts puissants pour automatiser tes tâches répétitives. Boucles, conditions, fonctions, cron jobs — deviens le maître du shell.",
+    "category": "linux",
+    "level": "intermediate",
+    "duration": "4h30",
+    "keywords": [
+      "bash",
+      "scripting",
+      "automatisation",
+      "cron",
+      "shell",
+      "devops"
+    ]
+  },
+  {
+    "id": "networking-fundamentals",
+    "title": "Réseaux : Du Câble à Internet en 1h",
+    "description": "Comment fonctionne vraiment Internet ? IP, TCP, DNS, HTTP, TLS — décortique chaque protocole avec des analogies du monde réel.",
+    "category": "network",
+    "level": "beginner",
+    "duration": "4h",
+    "keywords": [
+      "réseau",
+      "TCP/IP",
+      "DNS",
+      "HTTP",
+      "protocoles",
+      "routage",
+      "subnet",
+      "OSI"
+    ]
+  },
+  {
+    "id": "api-rest",
+    "title": "APIs REST : Construire le Web Moderne",
+    "description": "Comprends et construis des APIs REST professionnelles. JSON, HTTP verbs, authentification, rate limiting — de consommateur à créateur.",
+    "category": "web",
+    "level": "beginner",
+    "duration": "4h",
+    "keywords": [
+      "API",
+      "REST",
+      "HTTP",
+      "JSON",
+      "backend",
+      "web",
+      "CRUD",
+      "authentification"
+    ]
+  },
+  {
+    "id": "python-advanced",
+    "title": "Python Avancé : Automatise Tout ce qui est Répétitif",
+    "description": "Décorateurs, générateurs, async/await, manipulation de fichiers, web scraping, automation système. Python comme un vrai dev.",
+    "category": "programming",
+    "level": "intermediate",
+    "duration": "5h",
+    "keywords": [
+      "python",
+      "async",
+      "décorateurs",
+      "générateurs",
+      "scraping",
+      "automation",
+      "avancé"
+    ]
+  },
+  {
+    "id": "devops-cicd",
+    "title": "DevOps & CI/CD : Du Code à la Prod Sans Stress",
+    "description": "GitHub Actions, Docker, pipelines automatisés, tests, déploiement continu. Comment les équipes pros livrent du code fiable chaque jour.",
+    "category": "devops",
+    "level": "intermediate",
+    "duration": "5h",
+    "keywords": [
+      "devops",
+      "CI/CD",
+      "GitHub Actions",
+      "Docker",
+      "pipeline",
+      "déploiement",
+      "automatisation"
+    ]
+  },
+  {
+    "id": "regex-mastery",
+    "title": "Regex : Dompter le Texte en Une Ligne",
+    "description": "Les expressions régulières semblent incompréhensibles — jusqu'au jour où tu les maîtrises. Validation, extraction, remplacement : le superpouvoir caché.",
+    "category": "programming",
+    "level": "beginner",
+    "duration": "2h30",
+    "keywords": [
+      "regex",
+      "expressions régulières",
+      "parsing",
+      "validation",
+      "grep",
+      "sed",
+      "texte"
+    ]
+  },
+  {
+    "id": "cryptography-applied",
+    "title": "Cryptographie Pratique : Chiffre, Signe, Protège",
+    "description": "AES, RSA, hachage, signatures numériques, TLS — comprends les outils qui protègent les données de milliards d'utilisateurs. Sans maths incompréhensibles.",
+    "category": "security",
+    "level": "intermediate",
+    "duration": "4h",
+    "keywords": [
+      "cryptographie",
+      "AES",
+      "RSA",
+      "hachage",
+      "chiffrement",
+      "TLS",
+      "clés",
+      "HMAC"
+    ]
+  },
+  {
+    "id": "algorithms-thinking",
+    "title": "Algorithmes : Penser Comme une Machine",
+    "description": "Big-O, tri, recherche, graphes, programmation dynamique. Résoudre des problèmes complexes avec élégance. Prépare-toi aux entretiens tech.",
+    "category": "programming",
+    "level": "intermediate",
+    "duration": "6h",
+    "keywords": [
+      "algorithmes",
+      "Big-O",
+      "complexité",
+      "tri",
+      "graphes",
+      "DP",
+      "entretiens",
+      "LeetCode"
+    ]
+  },
+  {
+    "id": "rust-intro",
+    "title": "Rust : Le Code qui Ne Crash Jamais",
+    "description": "Le langage qui garantit la sécurité mémoire sans garbage collector. Ownership, borrowing, lifetimes — comprends pourquoi Rust remplace C++ dans les systèmes critiques.",
+    "category": "programming",
+    "level": "advanced",
+    "duration": "6h",
+    "keywords": [
+      "rust",
+      "mémoire",
+      "ownership",
+      "système",
+      "performance",
+      "sécurité",
+      "concurrence"
+    ]
+  }
+]
