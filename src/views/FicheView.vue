@@ -22,6 +22,13 @@ function stripFrontMatter(md) {
   return md.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')
 }
 
+function wrapTables(content) {
+  return content.replace(
+    /<table(?:\s[^>]*)?>[\s\S]*?<\/table>/g,
+    (table) => `<div class="table-scroll" tabindex="0" role="region" aria-label="Tableau défilable horizontalement">${table}</div>`
+  )
+}
+
 async function load(id) {
   notFound.value = false
   raw.value = ''
@@ -36,7 +43,7 @@ async function load(id) {
 onMounted(() => load(props.id))
 watch(() => props.id, (id) => load(id))
 
-const html = computed(() => marked.parse(stripFrontMatter(raw.value)))
+const html = computed(() => wrapTables(marked.parse(stripFrontMatter(raw.value))))
 </script>
 
 <template>
@@ -72,6 +79,8 @@ const html = computed(() => marked.parse(stripFrontMatter(raw.value)))
 
 .fiche-content {
   margin-top: 1rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .fiche-content :deep(h1) {
@@ -115,7 +124,22 @@ const html = computed(() => marked.parse(stripFrontMatter(raw.value)))
 
 .fiche-content :deep(table) {
   border-collapse: collapse;
+  width: max-content;
+  min-width: 38rem;
+}
+
+.fiche-content :deep(.table-scroll) {
   width: 100%;
+  max-width: 100%;
+  margin: 1rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--color-accent-dim) var(--color-surface);
+  touch-action: pan-x;
 }
 
 .fiche-content :deep(th),
