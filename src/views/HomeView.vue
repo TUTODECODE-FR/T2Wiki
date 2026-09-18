@@ -1,19 +1,8 @@
 <script setup>
 import ficheIndex from '../../content/fiches/index.json'
+import { categoryLabels } from '../data/ficheLabels.js'
 
 const fiches = ficheIndex
-
-const categoryLabels = {
-  devops: 'DevOps',
-  javascript: 'JavaScript',
-  linux: 'Linux',
-  network: 'Réseaux',
-  programming: 'Programmation',
-  python: 'Python',
-  security: 'Cybersécurité',
-  sql: 'SQL',
-  web: 'Web & API'
-}
 
 const featuredFiches = fiches.filter((fiche) => fiche.level === 'beginner').slice(0, 3)
 const stats = [

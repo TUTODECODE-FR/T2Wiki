@@ -1,23 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
 import ficheIndex from '../../content/fiches/index.json'
+import { categoryLabels } from '../data/ficheLabels.js'
 
 const fiches = ficheIndex
 const search = ref('')
 const selectedCategory = ref('')
 const selectedLevel = ref('')
-
-const categoryLabels = {
-  devops: 'DevOps',
-  javascript: 'JavaScript',
-  linux: 'Linux',
-  network: 'Réseaux',
-  programming: 'Programmation',
-  python: 'Python',
-  security: 'Cybersécurité',
-  sql: 'SQL',
-  web: 'Web & API'
-}
 
 const levelLabels = {
   beginner: 'Débutant',
