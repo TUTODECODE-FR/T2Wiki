@@ -83,7 +83,7 @@ const nextFiche = computed(() => currentPosition.value >= 0 && currentPosition.v
         </router-link>
       </div>
 
-      <div class="adjacent-fiches">
+      <div class="adjacent-fiches" :class="{ 'only-next': !previousFiche }">
         <router-link
           v-if="previousFiche"
           :to="`/fiches/${previousFiche.id}`"
@@ -243,6 +243,10 @@ const nextFiche = computed(() => currentPosition.value >= 0 && currentPosition.v
   gap: 1rem;
 }
 
+.adjacent-fiches.only-next .next-link {
+  grid-column: 2;
+}
+
 .adjacent-link {
   display: flex;
   min-height: 100px;
@@ -286,6 +290,10 @@ const nextFiche = computed(() => currentPosition.value >= 0 && currentPosition.v
 
   .adjacent-fiches {
     grid-template-columns: 1fr;
+  }
+
+  .adjacent-fiches.only-next .next-link {
+    grid-column: auto;
   }
 
   .next-link {
