@@ -1,5 +1,5 @@
 // T2Wiki offline search: filters window.T2WIKI_INDEX (loaded from search-index.js).
-(function () {
+document.addEventListener("DOMContentLoaded", function () {
   "use strict";
   var params = new URLSearchParams(location.search);
   var q = (params.get("q") || "").trim();
@@ -50,4 +50,4 @@
       history.replaceState(null, "", "?q=" + encodeURIComponent(input.value));
     });
   }
-})();
+});

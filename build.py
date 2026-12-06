@@ -294,13 +294,125 @@ def markdown(text, ctx):
 
 # --------------------------------------------------------------------------- templates
 
-def page_html(lang, root, title, body, *, alt_url=None, lic="wiki", desc="", edit_path=None):
-    t = T[lang]
-    s = SECTIONS[lang]
+import datetime
+
+UI = {
+    "fr": {
+        "tag_short": "L'encyclopédie libre de TUTODECODE",
+        "from": "Un article de T2Wiki, l'encyclopédie libre de TUTODECODE.",
+        "read": "Lire", "edit_tab": "Modifier", "history": "Historique",
+        "navigation": "Navigation", "portals": "Portails", "ecosystem": "Écosystème",
+        "random": "Article au hasard", "about": "À propos de T2Wiki", "top": "Début",
+        "categories": "Catégories", "see_also": "Voir aussi",
+        "welcome": "Bienvenue sur T2Wiki",
+        "welcome_sub": "l'encyclopédie libre de l'association TUTODECODE, lisible sans Internet.",
+        "articles": "articles", "langs": "langues",
+        "featured": "Logiciel à la une", "read_more": "Lire l'article",
+        "dyk": "Le saviez-vous ?", "portals_title": "Portails des cours",
+        "ecosystem_title": "Les logiciels de l'association", "concepts_title": "Notions essentielles",
+        "cat_software": "Logiciels de TUTODECODE", "cat_concepts": "Notions", "cat_courses": "Cours de T2DECODE",
+        "status": "Statut", "course": "Cours", "quiz": "Quiz", "built": "Page générée le {d}.",
+        "menu": "Menu", "hat_course": "Cet article décrit un cours de l'application {app}. Pour la liste complète, voir l'{idx}.",
+        "idx": "index des cours", "home_crumb": "Accueil", "open_app": "Suivre ce cours dans",
+    },
+    "en": {
+        "tag_short": "The free encyclopedia of TUTODECODE",
+        "from": "From T2Wiki, the free encyclopedia of TUTODECODE.",
+        "read": "Read", "edit_tab": "Edit", "history": "History",
+        "navigation": "Navigation", "portals": "Portals", "ecosystem": "Ecosystem",
+        "random": "Random article", "about": "About T2Wiki", "top": "Top",
+        "categories": "Categories", "see_also": "See also",
+        "welcome": "Welcome to T2Wiki",
+        "welcome_sub": "the free encyclopedia of the TUTODECODE association, readable without Internet.",
+        "articles": "articles", "langs": "languages",
+        "featured": "Featured software", "read_more": "Read the article",
+        "dyk": "Did you know?", "portals_title": "Course portals",
+        "ecosystem_title": "The association's software", "concepts_title": "Core concepts",
+        "cat_software": "TUTODECODE software", "cat_concepts": "Concepts", "cat_courses": "T2DECODE courses",
+        "status": "Status", "course": "Course", "quiz": "Quiz", "built": "Page generated on {d}.",
+        "menu": "Menu", "hat_course": "This article describes a course of the {app} app. For the full list, see the {idx}.",
+        "idx": "course index", "home_crumb": "Home", "open_app": "Take this course in",
+    },
+}
+for _l in LANGS:
+    T[_l].update(UI[_l])
+
+# Small line icons (24x24, stroke = currentColor).
+ICONS = {
+    "network": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
+    "security": '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    "linux": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+    "devops": '<path d="M4 12a4 4 0 0 1 7-2.6l2 2.6 2 2.6A4 4 0 1 0 15 9l-2 3-2 3a4 4 0 1 1-7-3z"/>',
+    "programming": '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
+    "python": '<path d="M9 4h5a3 3 0 0 1 3 3v4H8a3 3 0 0 0-3 3v1a3 3 0 0 0 3 3h1M15 20h-5a3 3 0 0 1-3-3v-4h9a3 3 0 0 0 3-3V9a3 3 0 0 0-3-3h-1"/>',
+    "javascript": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M11 9v6a2 2 0 0 1-4 0M17 9.5a2 2 0 0 0-3 .5c0 2 3 1.5 3 3.5a2 2 0 0 1-3.5 1"/>',
+    "web": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6 6.5h.01M9 6.5h.01"/>',
+    "sql": '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+    "logiciels": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+    "cours": '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/>',
+    "notions": '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+    "home": '<path d="M3 11l9-7 9 7M5 9.5V20h14V9.5"/>',
+    "random": '<path d="M3 7h3l9 10h6M3 17h3l3-3.5M14 9.5L15 7h6M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+    "search": '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18"/>',
+}
+
+
+def icon(name, size=20):
+    return (f'<svg class="ic" width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+            f'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            f'{ICONS.get(name, ICONS["cours"])}</svg>')
+
+
+STATUS_CLASS = {"Disponible": "ok", "Available": "ok", "Pré-version": "pre", "Pre-release": "pre"}
+
+
+def badge(text):
+    if not text:
+        return ""
+    return f'<span class="badge {STATUS_CLASS.get(text, "wip")}">{html.escape(text)}</span>'
+
+
+def page_html(lang, root, title, body, *, alt_url=None, lic="wiki", desc="", edit_path=None,
+              crumbs=None, toc=None, tabs=False, cats=None, portals=None, wide=False):
+    t, s = T[lang], SECTIONS[lang]
     other = "en" if lang == "fr" else "fr"
-    alt = f'{root}{alt_url}' if alt_url else f"{root}{other}/index.html"
-    edit = (f' · <a class="ext" rel="noopener" href="{REPO_URL}/blob/main/{edit_path}">{t["edit"]}</a>'
-            if edit_path else "")
+    alt = f"{root}{alt_url}" if alt_url else f"{root}{other}/index.html"
+    L = f"{root}{lang}/"
+    edit_url = f"{REPO_URL}/edit/main/{edit_path}" if edit_path else None
+    hist_url = f"{REPO_URL}/commits/main/{edit_path}" if edit_path else None
+
+    crumb_html = ""
+    if crumbs:
+        parts = [f'<a href="{L}index.html">{t["home_crumb"]}</a>'] + [
+            f'<a href="{u}">{html.escape(n)}</a>' if u else f'<span aria-current="page">{html.escape(n)}</span>'
+            for n, u in crumbs]
+        crumb_html = f'<nav class="crumbs" aria-label="Fil d\'Ariane">{" <span>›</span> ".join(parts)}</nav>'
+
+    tabs_html = ""
+    if tabs:
+        tabs_html = (f'<div class="tabs"><span class="tab on">{t["read"]}</span>'
+                     + (f'<a class="tab" rel="noopener" href="{edit_url}">{t["edit_tab"]}</a>'
+                        f'<a class="tab" rel="noopener" href="{hist_url}">{t["history"]}</a>' if edit_url else "")
+                     + f'<a class="tab lang-tab" href="{alt}" hreflang="{other}" lang="{other}">{icon("globe", 16)} {t["other_lang"]}</a></div>')
+
+    side_toc = ""
+    if toc:
+        items = "".join(f'<li><a href="#{a}">{html.escape(x)}</a></li>' for a, x in toc)
+        side_toc = (f'<nav class="toc-side" aria-label="{t["contents"]}"><p class="toc-h">{t["contents"]}</p>'
+                    f'<ol><li><a href="#top">{t["top"]}</a></li>{items}</ol></nav>')
+
+    cats_html = ""
+    if cats:
+        cats_html = (f'<div class="catlinks"><b>{t["categories"]} :</b> '
+                     + " | ".join(f'<a href="{u}">{html.escape(n)}</a>' for n, u in cats) + "</div>")
+
+    portal_links = "".join(
+        f'<li><a href="{L}{s["cours"]}/index.html#{slugify(name)}">{icon(key, 16)} {html.escape(name)}</a></li>'
+        for key, name in (portals or []))
+
+    lic_txt = t["lic_course"] if lic == "course" else t["lic_wiki"]
+    built = t["built"].format(d=datetime.date.today().isoformat())
     return f"""<!DOCTYPE html>
 <html lang="{lang}">
 <head>
@@ -312,27 +424,51 @@ def page_html(lang, root, title, body, *, alt_url=None, lic="wiki", desc="", edi
 <link rel="icon" href="{root}static/logos/tutodecode.png">
 <link rel="alternate" hreflang="{other}" href="{alt}">
 </head>
-<body>
+<body id="top">
 <a class="skip" href="#main">{'Aller au contenu' if lang == 'fr' else 'Skip to content'}</a>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-hidden="true">
 <header class="top">
-  <a class="brand" href="{root}{lang}/index.html"><img src="{root}static/logos/tutodecode.png" alt="" width="36" height="36"><span>T2Wiki</span></a>
-  <nav aria-label="{'Navigation principale' if lang == 'fr' else 'Main navigation'}">
-    <a href="{root}{lang}/{s['logiciels']}/index.html">{t['software']}</a>
-    <a href="{root}{lang}/{s['cours']}/index.html">{t['courses']}</a>
-    <a href="{root}{lang}/{s['notions']}/index.html">{t['concepts']}</a>
-  </nav>
-  <form class="search" action="{root}{lang}/search.html" method="get" role="search">
-    <input type="search" name="q" placeholder="{t['search_ph']}" aria-label="{t['search']}">
+  <label for="nav-toggle" class="burger" title="{t['menu']}"><span></span><span></span><span></span></label>
+  <a class="brand" href="{L}index.html"><img src="{root}static/logos/tutodecode.png" alt="" width="44" height="44">
+    <span class="wordmark"><b>T2Wiki</b><small>{t['tag_short']}</small></span></a>
+  <form class="search" action="{L}search.html" method="get" role="search">
+    {icon("search", 18)}<input type="search" name="q" placeholder="{t['search_ph']}" aria-label="{t['search']}">
   </form>
-  <a class="lang" href="{alt}" hreflang="{other}" lang="{other}">{t['other_lang']}</a>
+  <a class="lang" href="{alt}" hreflang="{other}" lang="{other}">{icon("globe", 16)} {t['other_lang']}</a>
 </header>
+<div class="layout{' wide' if wide or not toc else ''}">
+<aside class="side">
+  <p class="side-h">{t['navigation']}</p>
+  <ul>
+    <li><a href="{L}index.html">{icon("home", 16)} {t['home']}</a></li>
+    <li><a href="{L}{s['logiciels']}/index.html">{icon("logiciels", 16)} {t['software']}</a></li>
+    <li><a href="{L}{s['cours']}/index.html">{icon("cours", 16)} {t['courses']}</a></li>
+    <li><a href="{L}{s['notions']}/index.html">{icon("notions", 16)} {t['concepts']}</a></li>
+    <li><a href="{L}search.html" data-random>{icon("random", 16)} {t['random']}</a></li>
+  </ul>
+  <p class="side-h">{t['portals']}</p>
+  <ul>{portal_links}</ul>
+  <p class="side-h">{t['ecosystem']}</p>
+  <ul>
+    <li><a href="{L}{s['logiciels']}/t2wiki.html">{t['about']}</a></li>
+    <li><a class="ext" rel="noopener" href="https://tutodecode.org">tutodecode.org</a></li>
+    <li><a class="ext" rel="noopener" href="{REPO_URL}">{'Code source' if lang == 'fr' else 'Source code'}</a></li>
+  </ul>
+</aside>
 <main id="main">
+{crumb_html}
+{tabs_html}
 {body}
+{cats_html}
 </main>
+{side_toc}
+</div>
 <footer>
-  <p>{t['lic_course'] if lic == 'course' else t['lic_wiki']}{edit}</p>
-  <p>{t['publisher']}</p>
+  <p>{built} {lic_txt}{' · <a rel="noopener" href="' + edit_url + '">' + t['edit'] + '</a>' if edit_url else ''}</p>
+  <p>{t['publisher']} · <a href="{L}{s['logiciels']}/t2wiki.html">{t['about']}</a></p>
 </footer>
+<script src="{L}search-index.js" defer></script>
+<script src="{root}static/site.js" defer></script>
 </body>
 </html>
 """
@@ -342,16 +478,20 @@ def infobox_html(meta, ctx):
     if not meta.get("infobox"):
         return ""
     logo = meta.get("logo")
-    img = (f'<img src="{ctx.root}static/logos/{html.escape(logo)}" alt="{html.escape(meta["title"])}" width="140" height="140">'
+    img = (f'<div class="ib-img"><img src="{ctx.root}static/logos/{html.escape(logo)}" alt="{html.escape(meta["title"])}" width="150" height="150"></div>'
            if logo else "")
     rows = "".join(f"<tr><th>{inline(k, ctx)}</th><td>{inline(v, ctx)}</td></tr>" for k, v in meta["infobox"])
-    return f'<aside class="infobox"><p class="ib-title">{html.escape(meta["title"])}</p>{img}<table>{rows}</table></aside>'
+    status = meta.get("status")
+    st = f'<tr><th>{T[ctx.lang]["status"]}</th><td>{badge(status)}</td></tr>' if status else ""
+    return (f'<aside class="infobox"><p class="ib-title">{html.escape(meta["title"])}</p>{img}'
+            f'<table>{rows}{st}</table></aside>')
 
 
 def toc_html(toc, lang):
+    """Inline table of contents, shown only on narrow screens (CSS)."""
     if len(toc) < 3:
         return ""
-    items = "".join(f'<li><a href="#{a}">{html.escape(t)}</a></li>' for a, t in toc)
+    items = "".join(f'<li><a href="#{a}">{html.escape(x)}</a></li>' for a, x in toc)
     return f'<nav class="toc" aria-label="{T[lang]["contents"]}"><p>{T[lang]["contents"]}</p><ol>{items}</ol></nav>'
 
 
@@ -361,6 +501,48 @@ def card_list(items, root):
         f'{"<span class=meta>" + html.escape(p["meta"]) + "</span>" if p.get("meta") else ""}'
         f'<p>{html.escape(p["summary"])}</p></li>' for p in items)
     return f'<ul class="cards">{lis}</ul>'
+
+
+def see_also(items, root):
+    lis = "".join(f'<li><a href="{root}{p["url"]}">{html.escape(p["title"])}</a>'
+                  f'{" — <span class=meta>" + html.escape(p["meta"]) + "</span>" if p.get("meta") and p["kind"] == "cours" else ""}</li>'
+                  for p in items)
+    return f'<ul class="see-also">{lis}</ul>'
+
+
+def software_tiles(items, root):
+    lis = "".join(
+        f'<li><a href="{root}{p["url"]}"><img src="{root}static/logos/{html.escape(p["logo"])}" alt="" width="72" height="72">'
+        f'<b>{html.escape(p["title"])}</b></a>{badge(p["meta"])}<p>{html.escape(p["summary"])}</p></li>'
+        for p in items)
+    return f'<ul class="tiles">{lis}</ul>'
+
+
+def course_table(items, lang, root):
+    t = T[lang]
+    rows = "".join(
+        f'<tr><td><a href="{root}{p["url"]}">{html.escape(p["title"])}</a></td>'
+        f'<td><span class="lvl lvl-{p["level"]}">{html.escape(LEVELS[lang].get(p["level"], p["level"]))}</span></td>'
+        f'<td>{html.escape(p["duration"])}</td><td>{p["chapters"]}</td><td>{p["questions"]}</td></tr>'
+        for p in items)
+    return (f'<div class="table"><table class="wikitable"><thead><tr><th>{t["course"]}</th><th>{t["level"]}</th>'
+            f'<th>{t["duration"]}</th><th>{t["chapters"]}</th><th>{t["quiz"]}</th></tr></thead><tbody>{rows}</tbody></table></div>')
+
+
+def desc_block(par):
+    """Course description paragraph; lines starting with a bullet become a list."""
+    lines = [x for x in par.split("\n") if x.strip()]
+    head = [x for x in lines if not x.lstrip().startswith("•")]
+    items = [x.lstrip()[1:].strip() for x in lines if x.lstrip().startswith("•")]
+    out = "".join(f"<p>{html.escape(x)}</p>" for x in head)
+    if items:
+        out += "<ul>" + "".join(f"<li>{html.escape(x)}</li>" for x in items) + "</ul>"
+    return out
+
+
+def box(title, inner, ic=None, cls=""):
+    return (f'<section class="box {cls}"><h2 class="box-h">{icon(ic, 18) if ic else ""}{html.escape(title)}</h2>'
+            f'<div class="box-b">{inner}</div></section>')
 
 
 # --------------------------------------------------------------------------- build
@@ -396,21 +578,25 @@ def build():
                 slug = path.stem
                 url = f"{lang}/{SECTIONS[lang][kind]}/{slug}.html"
                 kws = {norm(k) for k in meta.get("keywords", "").split(",") if k.strip()}
-                entry = {"title": meta.get("title", slug), "summary": meta.get("summary", ""), "url": url,
-                         "kind": kind, "slug": slug, "keywords": kws, "meta": meta.get("status", ""),
-                         "order": int(meta.get("order", 99))}
-                pages[(lang, kind, slug)] = entry
+                pages[(lang, kind, slug)] = {
+                    "title": meta.get("title", slug), "summary": meta.get("summary", ""), "url": url,
+                    "kind": kind, "slug": slug, "keywords": kws, "meta": meta.get("status", ""),
+                    "order": int(meta.get("order", 99)), "logo": meta.get("logo", "tutodecode.png")}
                 articles[(lang, kind, slug)] = (meta, body, path)
         for c in courses:
             url = f"{lang}/{SECTIONS[lang]['cours']}/{c['id']}.html"
             pages[(lang, "cours", c["id"])] = {
                 "title": c["title"], "summary": c["description"].split("\n")[0], "url": url, "kind": "cours",
                 "slug": c["id"], "keywords": {norm(k) for k in c["keywords"]},
-                "meta": f'{LEVELS[lang].get(c["level"], c["level"])} · {c["duration"]}'}
+                "meta": f'{LEVELS[lang].get(c["level"], c["level"])} · {c["duration"]}',
+                "level": c["level"], "duration": c["duration"], "chapters": len(c["modules"]),
+                "questions": c["questions"], "category": c["category"]}
+
+    def other(lang):
+        return "en" if lang == "fr" else "fr"
 
     def alt_url(lang, kind, slug):
-        other = "en" if lang == "fr" else "fr"
-        p = pages.get((other, kind, slug))
+        p = pages.get((other(lang), kind, slug))
         return p["url"] if p else None
 
     def related(lang, kind, kws, exclude):
@@ -424,6 +610,12 @@ def build():
 
     for lang in LANGS:
         t, s = T[lang], SECTIONS[lang]
+        cat_counts = {}
+        for c in courses:
+            cat_counts[c["category"]] = cat_counts.get(c["category"], 0) + 1
+        portals = sorted(((k, CATEGORIES[lang].get(k, k)) for k in cat_counts), key=lambda x: x[1])
+        idx = {k: f"../../{lang}/{s[k]}/index.html" for k in ("logiciels", "notions", "cours")}
+        common = {"portals": portals}
 
         # 2. Articles (software + concepts).
         for (l, kind, slug), (meta, body, path) in articles.items():
@@ -433,19 +625,28 @@ def build():
             ctx = Ctx(lang, root, pages, path.relative_to(ROOT))
             content, toc = markdown(body, ctx)
             kws = pages[(lang, kind, slug)]["keywords"]
-            extra = ""
             rel_concepts = related(lang, "notions", kws, slug)
             rel_courses = related(lang, "cours", kws, None)
+            extra = ""
             if rel_concepts:
-                extra += f'<h2 id="liees">{t["related_concepts"]}</h2>' + card_list(rel_concepts, root)
+                extra += f'<h2 id="voir-aussi">{t["see_also"]}</h2>' + see_also(rel_concepts, root)
+                toc = toc + [("voir-aussi", t["see_also"])]
             if rel_courses:
                 extra += f'<h2 id="cours-lies">{t["related_courses"]}</h2>' + card_list(rel_courses, root)
+                toc = toc + [("cours-lies", t["related_courses"])]
             lead = f'<p class="lead">{inline(meta.get("summary", ""), ctx)}</p>' if meta.get("summary") else ""
-            html_body = (f'<article class="wiki"><h1>{html.escape(meta.get("title", slug))}</h1>'
+            section = t["software"] if kind == "logiciels" else t["concepts"]
+            title = meta.get("title", slug)
+            html_body = (f'<article class="wiki"><h1 class="page-title">{html.escape(title)}</h1>'
+                         f'<p class="from">{t["from"]}</p>'
                          f'{infobox_html(meta, ctx)}{lead}{toc_html(toc, lang)}{content}{extra}</article>')
+            cats = [(t["cat_software"] if kind == "logiciels" else t["cat_concepts"], idx[kind])]
+            if meta.get("status"):
+                cats.append((meta["status"], idx[kind]))
             write(pages[(lang, kind, slug)]["url"],
-                  page_html(lang, root, meta.get("title", slug), html_body, alt_url=alt_url(lang, kind, slug),
-                            desc=meta.get("summary", ""), edit_path=str(path.relative_to(ROOT))))
+                  page_html(lang, root, title, html_body, alt_url=alt_url(lang, kind, slug),
+                            desc=meta.get("summary", ""), edit_path=str(path.relative_to(ROOT)),
+                            crumbs=[(section, idx[kind]), (title, None)], toc=toc, tabs=True, cats=cats, **common))
 
         # 3. Course index pages.
         for c in courses:
@@ -454,78 +655,121 @@ def build():
             kws = {norm(k) for k in c["keywords"]}
             level = LEVELS[lang].get(c["level"], c["level"])
             cat = CATEGORIES[lang].get(c["category"], c["category"])
-            desc = "".join(f"<p>{html.escape(p).replace(chr(10), '<br>')}</p>"
-                           for p in c["description"].split("\n\n") if p.strip())
-            mods = "".join(f'<li>{html.escape(m["title"])}'
-                           f'{" <span class=meta>" + html.escape(m["duration"]) + "</span>" if m["duration"] else ""}</li>'
+            desc = "".join(desc_block(p) for p in c["description"].split("\n\n") if p.strip())
+            mods = "".join(f'<li><span>{html.escape(m["title"])}</span>'
+                           f'{"<span class=meta>" + html.escape(m["duration"]) + "</span>" if m["duration"] else ""}</li>'
                            for m in c["modules"])
-            box = (f'<aside class="infobox"><p class="ib-title">{html.escape(c["title"])}</p><table>'
-                   f'<tr><th>{t["category"]}</th><td>{html.escape(cat)}</td></tr>'
-                   f'<tr><th>{t["level"]}</th><td>{html.escape(level)}</td></tr>'
-                   f'<tr><th>{t["duration"]}</th><td>{html.escape(c["duration"])}</td></tr>'
-                   f'<tr><th>{t["chapters"]}</th><td>{len(c["modules"])}</td></tr>'
-                   f'<tr><th>Quiz</th><td>{c["questions"]} {t["questions"]}</td></tr>'
-                   f'<tr><th>{"Application" if lang == "fr" else "App"}</th><td>{inline("[[logiciel:t2decode]]", ctx)}</td></tr>'
-                   f'</table></aside>')
+            app = inline("[[logiciel:t2decode]]", ctx)
+            ib = (f'<aside class="infobox"><p class="ib-title">{html.escape(c["title"])}</p>'
+                  f'<div class="ib-icon">{icon(c["category"], 64)}</div><table>'
+                  f'<tr><th>{t["category"]}</th><td><a href="{idx["cours"]}#{slugify(cat)}">{html.escape(cat)}</a></td></tr>'
+                  f'<tr><th>{t["level"]}</th><td><span class="lvl lvl-{c["level"]}">{html.escape(level)}</span></td></tr>'
+                  f'<tr><th>{t["duration"]}</th><td>{html.escape(c["duration"])}</td></tr>'
+                  f'<tr><th>{t["chapters"]}</th><td>{len(c["modules"])}</td></tr>'
+                  f'<tr><th>{t["quiz"]}</th><td>{c["questions"]} {t["questions"]}</td></tr>'
+                  f'<tr><th>{"Application" if lang == "fr" else "App"}</th><td>{app}</td></tr>'
+                  f'</table></aside>')
             rel_concepts = related(lang, "notions", kws, None)
             rel_courses = related(lang, "cours", kws, c["id"])
-            lang_note = f'<p class="note">{t["course_lang_note"]}</p>' if t["course_lang_note"] else ""
-            body = (f'<article class="wiki"><h1>{html.escape(c["title"])}</h1>{box}'
-                    f'<p class="note">{t["course_note"]}</p>{lang_note}<div lang="fr">{desc}</div>'
+            lang_note = f' {t["course_lang_note"]}' if t["course_lang_note"] else ""
+            hat = t["hat_course"].format(app=app, idx=f'<a href="{idx["cours"]}">{t["idx"]}</a>')
+            toc = [("presentation", "Présentation" if lang == "fr" else "Overview"), ("chapitres", t["chapters"]),
+                   ("mots-cles", t["keywords"])]
+            body = (f'<article class="wiki"><h1 class="page-title">{html.escape(c["title"])}</h1>'
+                    f'<p class="from">{t["from"]}</p><div class="hatnote">{hat}{lang_note}</div>{ib}'
+                    f'<h2 id="presentation">{toc[0][1]}</h2><div lang="fr">{desc}</div>'
+                    f'<p class="note">{t["course_note"]}</p>'
                     f'<h2 id="chapitres">{t["chapters"]}</h2><ol class="chapters" lang="fr">{mods}</ol>'
                     f'<h2 id="mots-cles">{t["keywords"]}</h2><p class="tags" lang="fr">'
-                    + "".join(f"<span>{html.escape(k)}</span>" for k in c["keywords"]) + "</p>"
-                    + (f'<h2 id="liees">{t["related_concepts"]}</h2>' + card_list(rel_concepts, root) if rel_concepts else "")
-                    + (f'<h2 id="proches">{t["related_courses"]}</h2>' + card_list(rel_courses, root) if rel_courses else "")
-                    + "</article>")
+                    + "".join(f"<span>{html.escape(k)}</span>" for k in c["keywords"]) + "</p>")
+            if rel_concepts:
+                body += f'<h2 id="voir-aussi">{t["see_also"]}</h2>' + see_also(rel_concepts, root)
+                toc.append(("voir-aussi", t["see_also"]))
+            if rel_courses:
+                body += f'<h2 id="proches">{t["related_courses"]}</h2>' + see_also(rel_courses, root)
+                toc.append(("proches", t["related_courses"]))
+            body += "</article>"
+            cats = [(t["cat_courses"], idx["cours"]), (cat, f'{idx["cours"]}#{slugify(cat)}'), (level, idx["cours"])]
             write(pages[(lang, "cours", c["id"])]["url"],
                   page_html(lang, root, c["title"], body, alt_url=alt_url(lang, "cours", c["id"]), lic="course",
-                            desc=c["description"].split("\n")[0][:200]))
+                            desc=c["description"].split("\n")[0][:200], crumbs=[(t["courses"], idx["cours"]), (cat, f'{idx["cours"]}#{slugify(cat)}'), (c["title"], None)],
+                            toc=toc, tabs=True, cats=cats, **common))
 
         # 4. Section indexes.
         root = "../../"
         soft = sorted((p for (l, k, _), p in pages.items() if l == lang and k == "logiciels"), key=lambda p: (p["order"], p["title"]))
         notions = sorted((p for (l, k, _), p in pages.items() if l == lang and k == "notions"), key=lambda p: p["title"].lower())
         write(f"{lang}/{s['logiciels']}/index.html", page_html(
-            lang, root, t["software"], f'<h1>{t["software"]}</h1><p class="lead">{t["software_intro"]}</p>' + card_list(soft, root),
-            alt_url=f"{'en' if lang == 'fr' else 'fr'}/{SECTIONS['en' if lang == 'fr' else 'fr']['logiciels']}/index.html"))
+            lang, root, t["software"],
+            f'<h1 class="page-title">{icon("logiciels", 28)} {t["software"]}</h1><p class="lead">{t["software_intro"]}</p>'
+            + software_tiles(soft, root),
+            alt_url=f"{other(lang)}/{SECTIONS[other(lang)]['logiciels']}/index.html", crumbs=[(t["software"], None)], **common))
+
+        letters = {}
+        for p in notions:
+            letters.setdefault(p["title"][0].upper(), []).append(p)
+        alpha = "".join(f'<section class="letter"><h2>{k}</h2>{see_also(v, root)}</section>' for k, v in sorted(letters.items()))
         write(f"{lang}/{s['notions']}/index.html", page_html(
-            lang, root, t["concepts"], f'<h1>{t["concepts"]}</h1><p class="lead">{t["concepts_intro"]}</p>' + card_list(notions, root),
-            alt_url=f"{'en' if lang == 'fr' else 'fr'}/{SECTIONS['en' if lang == 'fr' else 'fr']['notions']}/index.html"))
+            lang, root, t["concepts"],
+            f'<h1 class="page-title">{icon("notions", 28)} {t["concepts"]}</h1><p class="lead">{t["concepts_intro"]}</p>'
+            + card_list(notions, root) + f'<div class="alpha">{alpha}</div>',
+            alt_url=f"{other(lang)}/{SECTIONS[other(lang)]['notions']}/index.html", crumbs=[(t["concepts"], None)], **common))
+
         by_cat = {}
         for c in courses:
-            by_cat.setdefault(CATEGORIES[lang].get(c["category"], c["category"]), []).append(pages[(lang, "cours", c["id"])])
-        cat_html = "".join(f'<h2 id="{slugify(k)}">{html.escape(k)} <span class="meta">({len(v)})</span></h2>' + card_list(v, root)
-                           for k, v in sorted(by_cat.items()))
+            by_cat.setdefault(c["category"], []).append(pages[(lang, "cours", c["id"])])
+        cat_nav = "".join(f'<a href="#{slugify(name)}">{icon(key, 18)} {html.escape(name)} <span class="meta">{len(by_cat[key])}</span></a>'
+                          for key, name in portals)
+        cat_html = "".join(
+            f'<h2 id="{slugify(name)}">{icon(key, 22)} {html.escape(name)} <span class="meta">({len(by_cat[key])})</span></h2>'
+            + course_table(by_cat[key], lang, root) for key, name in portals)
         lang_note = f'<p class="note">{t["course_lang_note"]}</p>' if t["course_lang_note"] else ""
         write(f"{lang}/{s['cours']}/index.html", page_html(
             lang, root, t["courses"],
-            f'<h1>{t["courses"]}</h1><p class="lead">{t["courses_intro"].format(n=len(courses))}</p>{lang_note}{cat_html}',
-            alt_url=f"{'en' if lang == 'fr' else 'fr'}/{SECTIONS['en' if lang == 'fr' else 'fr']['cours']}/index.html",
-            lic="course"))
+            f'<h1 class="page-title">{icon("cours", 28)} {t["courses"]}</h1><p class="lead">{t["courses_intro"].format(n=len(courses))}</p>'
+            f'{lang_note}<nav class="portal-grid">{cat_nav}</nav>{cat_html}',
+            alt_url=f"{other(lang)}/{SECTIONS[other(lang)]['cours']}/index.html", lic="course",
+            crumbs=[(t["courses"], None)], **common))
 
-        # 5. Home + search.
+        # 5. Home (portal page) + search.
         root = "../"
         home_md = CONTENT / lang / "accueil.md"
         meta, body = parse_front_matter(home_md.read_text(encoding="utf-8"), home_md.relative_to(ROOT))
-        intro, _ = markdown(body, Ctx(lang, root, pages, home_md.relative_to(ROOT)))
-        home = (f'<section class="hero"><img src="{root}static/logos/tutodecode.png" alt="" width="96" height="96">'
-                f'<div><h1>T2Wiki</h1><p class="lead">{t["tagline"]}</p></div></section>{intro}'
-                f'<h2>{t["software"]}</h2>{card_list(soft, root)}'
-                f'<p><a href="{s["cours"]}/index.html">{t["all_courses"]} ({len(courses)})</a> · '
-                f'<a href="{s["notions"]}/index.html">{t["all_concepts"]} ({len(notions)})</a></p>')
-        write(f"{lang}/index.html", page_html(lang, root, t["home"], home, alt_url=f"{'en' if lang == 'fr' else 'fr'}/index.html",
-                                              edit_path=str(home_md.relative_to(ROOT))))
-        index = [{"t": p["title"], "u": "../" + p["url"], "s": p["summary"] if len(p["summary"]) <= 180 else p["summary"][:180].rsplit(" ", 1)[0] + "…", "k": " ".join(sorted(p["keywords"])),
+        hctx = Ctx(lang, root, pages, home_md.relative_to(ROOT))
+        dyk, _ = markdown(body, hctx)
+        featured = soft[datetime.date.today().toordinal() % len(soft)]
+        n_articles = len(soft) + len(notions) + len(courses)
+        feat = (f'<div class="featured"><img src="{root}static/logos/{html.escape(featured["logo"])}" alt="" width="110" height="110">'
+                f'<div><h3><a href="{root}{featured["url"]}">{html.escape(featured["title"])}</a> {badge(featured["meta"])}</h3>'
+                f'<p>{html.escape(featured["summary"])}</p><p><a href="{root}{featured["url"]}">{t["read_more"]} →</a></p></div></div>')
+        portal_grid = "".join(
+            f'<a href="{s["cours"]}/index.html#{slugify(name)}">{icon(key, 26)}<b>{html.escape(name)}</b>'
+            f'<span class="meta">{cat_counts[key]} {t["courses"].lower()}</span></a>' for key, name in portals)
+        chips = "".join(f'<a href="{root}{p["url"]}">{html.escape(p["title"])}</a>' for p in notions)
+        home = (f'<section class="welcome"><img src="{root}static/logos/tutodecode.png" alt="" width="88" height="88">'
+                f'<div><h1>{t["welcome"]}</h1><p>{inline(meta.get("intro", ""), hctx) if meta.get("intro") else t["welcome_sub"]}</p>'
+                f'<p class="stats"><b>{n_articles}</b> {t["articles"]} · <b>{len(courses)}</b> {t["courses"].lower()} · <b>2</b> {t["langs"]}</p></div></section>'
+                f'<div class="home-grid">'
+                + box(t["featured"], feat, "logiciels", "feat")
+                + box(t["dyk"], dyk, "notions", "dyk")
+                + "</div>"
+                + box(t["portals_title"], f'<nav class="portal-grid big">{portal_grid}</nav>', "cours")
+                + box(t["ecosystem_title"], software_tiles(soft, root), "logiciels")
+                + box(t["concepts_title"], f'<p class="chips">{chips}</p>', "notions"))
+        write(f"{lang}/index.html", page_html(lang, root, t["home"], home, alt_url=f"{other(lang)}/index.html",
+                                              edit_path=str(home_md.relative_to(ROOT)), wide=True, **common))
+        index = [{"t": p["title"], "u": "../" + p["url"],
+                  "s": p["summary"] if len(p["summary"]) <= 180 else p["summary"][:180].rsplit(" ", 1)[0] + "…",
+                  "k": " ".join(sorted(p["keywords"])),
                   "c": {"logiciels": t["software"], "notions": t["concepts"], "cours": t["courses"]}[p["kind"]]}
                  for (l, _, _), p in pages.items() if l == lang]
         write(f"{lang}/search-index.js", "window.T2WIKI_INDEX = " + json.dumps(index, ensure_ascii=False) + ";\n")
         write(f"{lang}/search.html", page_html(
             lang, root, t["search"],
-            f'<h1>{t["search"]}</h1><noscript><p class="note">{t["no_js"]}</p></noscript>'
+            f'<h1 class="page-title">{icon("search", 28)} {t["search"]}</h1><noscript><p class="note">{t["no_js"]}</p></noscript>'
             f'<p id="count" class="meta" data-label="{t["results"]}"></p><ul id="results" class="cards"></ul>'
-            f'<script src="search-index.js"></script><script src="../static/search.js"></script>',
-            alt_url=f"{'en' if lang == 'fr' else 'fr'}/search.html"))
+            f'<script src="../static/search.js" defer></script>',
+            alt_url=f"{other(lang)}/search.html", **common))
 
     # 6. Root: language choice (French by default).
     write("index.html", """<!DOCTYPE html>
@@ -535,6 +779,7 @@ def build():
 <body><main id="main"><h1>T2Wiki</h1>
 <p><a href="fr/index.html" lang="fr">Français</a> · <a href="en/index.html" lang="en">English</a></p></main></body></html>
 """)
+
 
     if errors:
         print("Build failed:", *errors, sep="\n  ", file=sys.stderr)

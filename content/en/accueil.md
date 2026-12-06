@@ -1,8 +1,9 @@
 ---
 title: Home
+intro: the free encyclopedia of the TUTODECODE association. Software, courses and concepts, readable **without Internet** and without trackers.
 ---
-**T2Wiki** gathers in one place what there is to know about the software of the TUTODECODE association, the index of every [[logiciel:t2decode]] course and concept pages linked to each other, like an encyclopedia.
-
-The site is fully static: it works without Internet, without an account and without trackers. It is published on the [[logiciel:t2c-phantom]] network and can also be opened straight from a disk or a USB stick.
-
-Start with [[pair-a-pair|peer-to-peer networks]], [[hors-ligne|offline-first]] or [[logiciel-libre|free software]].
+- … that [[logiciel:t2decode]] works fully [[hors-ligne|offline]], with no account and no ads?
+- … that `.t2c` addresses on the [[logiciel:t2c-phantom]] network are derived from a [[signature-numerique|public key]]?
+- … that a T2DECODE course is a plain text file in the [[format-tdc|.tdc format]], which anyone can write with [[logiciel:tdc-studio]]?
+- … that [[logiciel:t2os]] aims to fit the whole TUTODECODE suite on a USB stick?
+- … that this wiki is itself published on a [[pair-a-pair|peer-to-peer]] network?
