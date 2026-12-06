@@ -371,9 +371,17 @@ def norm(s):
 
 def build():
     errors.clear()
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    OUT.mkdir()
+    # Empty the output folder instead of deleting it: macOS may refuse to remove
+    # a folder created by another app (iCloud-synced Documents, provenance attribute).
+    OUT.mkdir(parents=True, exist_ok=True)
+    try:
+        for entry in OUT.iterdir():
+            if entry.is_dir() and not entry.is_symlink():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
+    except PermissionError as exc:
+        sys.exit(f"Cannot clean {OUT}: {exc}\nDelete it in Finder, or build elsewhere with --out DIR.")
     shutil.copytree(STATIC, OUT / "static")
 
     courses = sorted(filter(None, (parse_tdc(p) for p in COURSES_DIR.glob("*.tdc"))), key=lambda c: c["title"].lower())
@@ -532,7 +540,7 @@ def build():
         print("Build failed:", *errors, sep="\n  ", file=sys.stderr)
         sys.exit(1)
     n = sum(1 for _ in OUT.rglob("*.html"))
-    print(f"T2Wiki: {n} pages, {len(courses)} courses -> {OUT.relative_to(ROOT)}/")
+    print(f"T2Wiki: {n} pages, {len(courses)} courses -> {OUT}/")
 
 
 def sync(t2decode):
@@ -561,7 +569,10 @@ if __name__ == "__main__":
     ap.add_argument("--sync", metavar="T2DECODE_DIR", help="refresh data/courses from a T2DECODE checkout")
     ap.add_argument("--serve", action="store_true", help="serve site/ on 127.0.0.1 after building")
     ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--out", metavar="DIR", help="output folder (default: site/)")
     args = ap.parse_args()
+    if args.out:
+        OUT = Path(args.out).expanduser().resolve()
     if args.sync:
         sync(args.sync)
     build()
