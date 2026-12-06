@@ -1,0 +1,832 @@
+tdc-version: 2
+type: course
+
+course "devops-cicd" {
+  title: "DevOps et intégration continue"
+  description: """
+Ce cours explique comment une équipe passe d'un code écrit sur un poste à une version testée, construite, publiée et déployée sans manipulation à la main, puis comment elle surveille et sécurise toute cette chaîne. Il s'adresse aux élèves de BTS SIO (SLAM et SISR), BTS CIEL, BUT informatique et réseaux, et à toute personne qui veut automatiser les tests et les livraisons d'un petit projet.
+
+À la fin, tu sauras :
+• expliquer la culture DevOps, les quatre indicateurs de livraison et la différence entre intégration, livraison et déploiement continus ;
+• découper un pipeline en étapes, choisir ce qui devient un artefact et ce qui reste en cache, et organiser les environnements ;
+• écrire un workflow GitHub Actions puis un pipeline GitLab CI qui lancent le lint, les tests, la construction et la publication ;
+• ranger les secrets d'une CI au bon endroit, limiter les droits du jeton et réagir à une fuite ;
+• décrire une infrastructure avec Ansible et Terraform, et prévoir l'effet d'un changement avant de l'appliquer ;
+• lire les journaux d'un service, poser des alertes utiles et mesurer ce qui compte ;
+• protéger la chaîne d'approvisionnement : dépendances, actions tierces, signature et provenance des artefacts.
+
+Le cours s'appuie sur un petit projet Python (un outil en ligne de commande avec ses tests) que tu peux héberger sur GitHub ou sur GitLab, et sur deux machines virtuelles Debian 12 pour la partie infrastructure. Chaque chapitre contient un exercice pratique avec sa correction et une banque de questions tirées au hasard.
+
+Prérequis : utilisation courante de Git (commit, branche, push, merge request ou pull request), du terminal Linux (sudo, éditer un fichier, systemctl) et lecture d'un fichier YAML. Le cours Docker est utile mais pas obligatoire.
+"""
+  category: "devops"
+  level: "intermediate"
+  duration: "7h"
+  icon: "Cloud"
+  keywords: ["devops", "ci/cd", "intégration continue", "déploiement continu", "pipeline", "github actions", "gitlab ci", "artefact", "secrets", "ansible", "terraform", "infrastructure as code", "supervision", "journaux", "dependabot", "signature", "sbom", "slsa"]
+
+  module "culture-devops" {
+    title: "Chapitre 1 : la culture DevOps et les livraisons continues"
+    duration: "30min"
+    content: """
+### Le problème de départ
+Dans beaucoup d'équipes, deux groupes travaillent séparément. Les développeurs (Dev) écrivent le code et veulent livrer souvent. L'exploitation (Ops) fait tourner les serveurs et veut surtout que rien ne casse. Le code passe de l'un à l'autre « par-dessus le mur » : une archive envoyée par courriel, une procédure de mise en production de quinze étapes faite à la main un vendredi soir, des différences entre le poste du développeur et le serveur (« chez moi, ça marche »).
+
+Résultat : on livre rarement, donc chaque livraison contient beaucoup de changements, donc elle est risquée, donc on livre encore plus rarement. Le **DevOps** cherche à casser ce cercle.
+
+### Ce que DevOps veut dire
+DevOps n'est ni un outil, ni un poste, ni un logiciel à acheter. C'est une façon de travailler où les personnes qui écrivent le logiciel et celles qui l'exploitent partagent les mêmes objectifs : livrer souvent, par petits morceaux, de façon fiable, et apprendre de chaque incident.
+
+On résume souvent ses piliers par l'acronyme **CALMS** :
+| Lettre | Idée | Exemple concret |
+|---|---|---|
+| C, Culture | responsabilité partagée, pas de recherche de coupable | un incident donne lieu à une analyse écrite « sans blâme » (blameless postmortem) |
+| A, Automatisation | ce qui se répète est fait par une machine | tests, construction, déploiement, création des serveurs |
+| L, Lean | petits lots, peu d'attente, peu de gaspillage | une fusion par jour plutôt qu'une grosse fusion par mois |
+| M, Mesure | on décide avec des chiffres | durée entre un commit et sa mise en production |
+| S, Sharing (partage) | les connaissances circulent | procédures écrites dans le dépôt, revues de code |
+
+### Intégration, livraison, déploiement continus
+Trois termes reviennent tout le temps. Ils s'emboîtent.
+
+• **Intégration continue** (CI, continuous integration) : chaque développeur fusionne son travail dans la branche principale au moins une fois par jour, et **chaque** modification déclenche automatiquement une construction et des tests. Si quelque chose casse, l'équipe le sait en quelques minutes et répare d'abord.
+• **Livraison continue** (continuous delivery) : en plus de la CI, chaque version qui passe les tests produit un paquet prêt à être mis en production. La mise en production elle-même reste une décision humaine, souvent un simple bouton.
+• **Déploiement continu** (continuous deployment) : la dernière étape est automatique aussi. Toute modification qui passe toutes les vérifications part en production sans intervention.
+
+```text
+commit → construction → tests → paquet prêt   → [bouton] → production   livraison continue
+commit → construction → tests → paquet prêt   ─────────→ production     déploiement continu
+└─────────── intégration continue ──────────┘
+```
+
+Le sigle **CD** désigne l'un ou l'autre selon le contexte. Pour un lycée ou une PME qui débute, la livraison continue est souvent le bon objectif : tout est automatisé, mais une personne valide la mise en production.
+
+### Mesurer : les indicateurs DORA
+Le programme de recherche DORA (DevOps Research and Assessment) mesure la performance de livraison avec quelques indicateurs simples. Les quatre historiques sont :
+| Indicateur | Question posée | Sens souhaité |
+|---|---|---|
+| Fréquence de déploiement | à quelle fréquence livre-t-on en production ? | plus souvent |
+| Délai de mise en production d'un changement (lead time) | combien de temps entre le commit et la production ? | plus court |
+| Taux d'échec des changements (change fail rate) | quelle part des déploiements demande une correction urgente ou un retour arrière ? | plus bas |
+| Temps de rétablissement après un déploiement raté | combien de temps pour revenir à un service normal ? | plus court |
+
+Les deux premiers mesurent la **vitesse**, les deux derniers la **stabilité**. Le résultat principal des études DORA est que les meilleures équipes sont bonnes sur les deux à la fois : livrer souvent et en petits morceaux rend chaque livraison moins risquée. Depuis 2024, DORA ajoute un cinquième indicateur, le taux de reprise (deployment rework rate) : la part des déploiements non prévus, faits à cause d'un incident en production.
+
+### Ce que DevOps n'est pas
+• Ce n'est pas « les développeurs ont les droits root en production ». Les droits restent limités ; ce qui change, c'est que la production est modifiée par un pipeline contrôlé et tracé.
+• Ce n'est pas supprimer les tests manuels ou la sécurité : au contraire, on les déplace plus tôt dans la chaîne (on parle de « shift left »).
+• Ce n'est pas installer Jenkins ou GitLab et s'arrêter là. Un outil de CI sans tests utiles ne fait qu'automatiser des constructions.
+
+### À toi de jouer
+Une équipe de quatre développeurs maintient l'application de réservation des salles du lycée. Elle fonctionne ainsi : chacun travaille trois semaines sur sa branche ; une fois par mois, l'un d'eux fusionne tout, résout les conflits pendant une journée, construit l'archive sur son poste et l'envoie à l'administrateur, qui l'installe le samedi matin en suivant un document papier. Sur les six derniers mois : 6 mises en production, dont 2 ont nécessité un retour arrière ; le dernier retour arrière a pris 5 heures.
+
+1. Calcule la fréquence de déploiement et le taux d'échec des changements.
+2. Repère trois pratiques contraires à l'intégration continue.
+3. Propose, dans l'ordre, trois changements à faire en premier, en restant réaliste pour une petite équipe.
+
+### Correction
+1. Fréquence : 6 déploiements en 6 mois, soit environ un par mois. Taux d'échec : 2 sur 6, soit environ 33 %. Temps de rétablissement observé : 5 heures pour le dernier incident.
+2. Les branches vivent trois semaines au lieu d'être fusionnées au moins chaque jour ; la construction se fait sur un poste personnel, donc elle n'est pas reproductible ; la mise en production suit une procédure manuelle sur papier, donc chaque étape peut être oubliée ou inversée. On peut aussi citer l'absence de tests automatiques mentionnés.
+3. Un ordre raisonnable : (a) écrire quelques tests automatiques et les lancer sur un serveur de CI à chaque push et à chaque demande de fusion ; (b) réduire la durée de vie des branches (fusion quotidienne, demandes de fusion courtes, revue rapide) ; (c) faire produire l'archive par le pipeline, puis transformer le document papier en script de déploiement lancé depuis le pipeline avec validation manuelle. Les indicateurs à suivre ensuite : fréquence en hausse, taux d'échec et temps de rétablissement en baisse.
+"""
+
+    quiz {
+      pick: 5
+      question "Quelle phrase décrit le mieux DevOps ?" {
+        - "un logiciel qui automatise les déploiements"
+        + "une façon de travailler où développement et exploitation partagent les mêmes objectifs de livraison et de fiabilité"
+        - "un poste de travail qui remplace l'administrateur système"
+        - "une méthode de gestion de projet qui remplace Scrum"
+        explanation: "DevOps est une culture et un ensemble de pratiques (automatisation, petits lots, mesure, partage). Les outils de CI en font partie mais ne suffisent pas. Ce n'est ni un logiciel, ni un intitulé de poste, ni un remplaçant de Scrum, avec lequel il cohabite très bien."
+      }
+      question "Qu’est-ce que l’intégration continue ?" {
+        - "déployer automatiquement chaque commit en production"
+        - "fusionner les branches une fois par mois après une revue complète"
+        + "fusionner souvent dans la branche principale, chaque modification déclenchant construction et tests automatiques"
+        - "installer un serveur Jenkins sur le réseau de l'entreprise"
+        explanation: "L'intégration continue impose des fusions fréquentes (au moins quotidiennes) et une vérification automatique de chaque modification. Le déploiement automatique en production est le déploiement continu, une étape plus loin. L'outil (Jenkins, GitLab, GitHub Actions) n'est qu'un moyen."
+      }
+      question "Quelle est la différence entre livraison continue et déploiement continu ?" {
+        + "en livraison continue, la mise en production reste déclenchée par une personne ; en déploiement continu, elle est automatique"
+        - "la livraison continue concerne les applications web, le déploiement continu les applications mobiles"
+        - "la livraison continue ne lance pas de tests, le déploiement continu en lance"
+        - "il n'y en a aucune, ce sont deux traductions du même terme anglais"
+        explanation: "Les deux produisent à chaque modification une version prête à partir. La seule différence est la dernière étape : un bouton humain (delivery) ou rien du tout (deployment). Les tests sont présents dans les deux cas."
+      }
+      question "Une équipe a fait 40 déploiements ce trimestre ; 6 ont demandé un retour arrière ou un correctif urgent. Quel est son taux d’échec des changements ?" {
+        - "6 %"
+        - "34 %"
+        + "15 %"
+        - "40 %"
+        explanation: "Le taux d'échec des changements est le nombre de déploiements ayant demandé une action urgente divisé par le nombre total de déploiements : 6 / 40 = 0,15, soit 15 %. Les autres valeurs confondent le nombre d'échecs ou de déploiements avec un pourcentage."
+      }
+      question "Parmi ces indicateurs DORA, lequel mesure la stabilité plutôt que la vitesse ?" {
+        - "la fréquence de déploiement"
+        - "le délai entre un commit et sa mise en production"
+        + "le temps de rétablissement après un déploiement raté"
+        - "le nombre de commits par développeur"
+        explanation: "Fréquence et délai mesurent la vitesse ; taux d'échec et temps de rétablissement mesurent la stabilité. Le nombre de commits par développeur n'est pas un indicateur DORA et pousse à de mauvais comportements."
+      }
+      question "Que veut dire le C de CALMS ?" {
+        - "Compilation"
+        + "Culture"
+        - "Conteneurs"
+        - "Contrôle"
+        explanation: "CALMS signifie Culture, Automatisation, Lean, Mesure, Sharing (partage). La culture vient en premier : sans responsabilité partagée et sans analyse sans blâme, l'outillage seul ne change pas grand-chose."
+      }
+      question "Pourquoi livrer souvent par petits morceaux réduit-il le risque ?" {
+        - "parce que les petits changements ne contiennent jamais de bug"
+        + "parce qu'un petit changement est plus facile à tester, à comprendre et à annuler s'il pose problème"
+        - "parce que les serveurs supportent mieux les petites archives"
+        - "parce que les tests automatiques ne fonctionnent que sur peu de lignes"
+        explanation: "Un petit lot contient peu de causes possibles d'erreur : on trouve vite celle qui pose problème et le retour arrière est simple. Les petits changements peuvent contenir des bugs, mais leurs effets sont limités et faciles à isoler."
+      }
+      question "Que désigne l’expression « shift left » ?" {
+        - "déplacer les serveurs vers un autre centre de données"
+        - "repousser les tests après la mise en production"
+        + "faire les vérifications (tests, sécurité) le plus tôt possible dans la chaîne"
+        - "confier l'exploitation aux développeurs les plus anciens"
+        explanation: "Sur un schéma qui va de gauche (le commit) à droite (la production), shift left veut dire déplacer les contrôles vers la gauche : un défaut trouvé à la revue de code coûte beaucoup moins cher qu'un défaut trouvé en production."
+      }
+      question "Qu’est-ce qu’une analyse d’incident « sans blâme » (blameless postmortem) ?" {
+        - "une analyse qui ne cite aucune cause pour ne vexer personne"
+        + "une analyse écrite qui cherche les causes dans le système et les procédures, pas un coupable"
+        - "un rapport envoyé uniquement à la direction"
+        - "une réunion où chacun présente ses excuses"
+        explanation: "L'objectif est de comprendre comment le système a permis l'erreur (absence de test, procédure ambiguë, alerte manquante) et de corriger cela. Chercher un coupable pousse les gens à cacher les incidents, ce qui empêche d'apprendre."
+      }
+      question "Dans une petite équipe, quelle première action apporte le plus pour démarrer l’intégration continue ?" {
+        - "acheter une licence d'outil de déploiement"
+        - "passer toutes les applications dans Kubernetes"
+        + "écrire des tests automatiques et les lancer à chaque push et à chaque demande de fusion"
+        - "interdire les branches"
+        explanation: "Sans tests automatiques, un serveur de CI ne vérifie rien d'utile. Les lancer à chaque push donne un retour rapide. Kubernetes ou une licence ne règlent pas le problème de fond, et les branches courtes restent utiles."
+      }
+      question "Un développeur dit : « avec DevOps, j’ai les droits root sur la production ». Qu’en penses-tu ?" {
+        - "c'est exact, DevOps supprime la séparation des droits"
+        + "c'est faux : la production est modifiée par un pipeline contrôlé et tracé, avec des droits limités"
+        - "c'est exact, mais seulement le vendredi"
+        - "c'est faux, car DevOps interdit aux développeurs de voir la production"
+        explanation: "DevOps rapproche les équipes mais garde le principe du moindre privilège. Les changements passent par le pipeline, qui laisse une trace (qui, quoi, quand) et peut exiger une validation. Les développeurs peuvent par ailleurs consulter journaux et tableaux de bord."
+      }
+      question "Qu’est-ce que le délai de mise en production d’un changement (lead time) ?" {
+        + "le temps entre le commit d'un changement et son arrivée en production"
+        - "le temps nécessaire pour écrire une fonctionnalité"
+        - "la durée d'exécution du pipeline de tests uniquement"
+        - "le temps entre deux mises en production"
+        explanation: "DORA mesure le délai du commit à la production. Il inclut l'attente de revue, les tests, la validation et le déploiement. Le temps entre deux mises en production est l'inverse de la fréquence de déploiement, un autre indicateur."
+      }
+    }
+  }
+
+  module "pipelines" {
+    title: "Chapitre 2 : anatomie d'un pipeline"
+    duration: "35min"
+    content: """
+### Vocabulaire commun
+GitHub Actions, GitLab CI, Jenkins, Forgejo Actions ou Azure Pipelines n'utilisent pas exactement les mêmes mots, mais les idées sont les mêmes.
+| Notion | Ce que c'est | GitHub Actions | GitLab CI |
+|---|---|---|---|
+| Pipeline | l'ensemble des traitements lancés par un événement | workflow (run) | pipeline |
+| Déclencheur | ce qui lance le pipeline : push, demande de fusion, étiquette, horaire, bouton | `on:` | `rules:`, `workflow:` |
+| Étape (stage) | un groupe de travaux qui s'enchaînent dans un ordre | dépendances `needs:` | `stages:` |
+| Travail (job) | une suite de commandes exécutées sur une même machine | job | job |
+| Exécuteur (runner) | la machine ou le conteneur qui exécute un travail | runner | runner |
+| Artefact | un fichier produit par un travail et conservé | artifact | `artifacts:` |
+| Cache | des fichiers réutilisés d'une exécution à l'autre pour gagner du temps | `actions/cache` | `cache:` |
+| Environnement | la cible d'un déploiement : test, préproduction, production | `environment:` | `environment:` |
+
+Le fichier de pipeline est **dans le dépôt**, versionné avec le code. Une modification du pipeline passe donc par la même revue qu'une modification du code, et l'historique montre qui a changé quoi.
+
+### Les étapes classiques
+Un pipeline typique enchaîne :
+1. **Vérifications rapides** : lint (style et erreurs évidentes), formatage, analyse statique. Quelques secondes, elles échouent souvent : on les met en premier pour un retour immédiat.
+2. **Tests** : tests unitaires, puis tests d'intégration (base de données, réseau). On peut les lancer sur plusieurs versions du langage ou plusieurs systèmes en parallèle (une matrice).
+3. **Construction** (build) : on produit le livrable une seule fois : un paquet `.whl`, un binaire, une image de conteneur, une archive.
+4. **Publication** : on dépose ce livrable dans un endroit durable : registre de paquets, registre d'images, page de version.
+5. **Déploiement** : on installe le livrable sur un environnement, d'abord de test, puis de production.
+
+Principe essentiel : **on construit une fois, on déploie le même fichier partout.** Le paquet testé en préproduction doit être exactement celui qui part en production. Reconstruire pour la production, c'est risquer d'obtenir un fichier différent (dépendance mise à jour entre-temps, outil différent).
+
+### Artefact ou cache ?
+Les deux conservent des fichiers, mais pas pour la même raison.
+| | Artefact | Cache |
+|---|---|---|
+| Rôle | transmettre un **résultat** à un travail suivant ou le garder | **accélérer** en réutilisant des fichiers téléchargés |
+| Exemple | `dist/outil-1.4.0-py3-none-any.whl`, rapport de tests | dossier de téléchargement de pip, `node_modules` |
+| Si on le perd | le pipeline ne peut pas continuer | le pipeline est plus lent, mais fonctionne |
+| Durée | fixée (par exemple 90 jours par défaut sur GitHub, réglable) | jusqu'à remplacement ou expiration |
+
+Un pipeline correct ne doit jamais **dépendre** d'un cache : il doit marcher même avec un cache vide.
+
+### Environnements et promotion
+On ne déploie pas directement en production. Un même livrable est **promu** d'environnement en environnement :
+```text
+développement → test (automatique) → préproduction (automatique) → production (validation humaine)
+```
+Chaque environnement a sa configuration (adresse de base de données, nom de domaine) fournie au moment du déploiement, jamais écrite dans le livrable. Les outils de CI permettent d'attacher des règles de protection à un environnement : seules certaines branches peuvent y déployer, une personne doit approuver, un délai d'attente s'applique. Les secrets de production ne sont accessibles qu'aux travaux qui déploient en production.
+
+### Stratégies de déploiement et retour arrière
+| Stratégie | Principe | Retour arrière |
+|---|---|---|
+| Remplacement direct | on arrête l'ancienne version et on démarre la nouvelle | réinstaller l'ancien livrable ; coupure de service possible |
+| Progressif (rolling) | on remplace les serveurs ou conteneurs un par un | arrêter le remplacement et revenir sur ceux déjà changés |
+| Bleu/vert (blue/green) | deux environnements identiques ; on prépare la nouvelle version sur celui qui ne sert pas, puis on bascule le trafic | rebasculer le trafic vers l'ancien environnement |
+| Canari (canary) | une petite part des utilisateurs reçoit la nouvelle version, puis la part augmente si les indicateurs restent bons | renvoyer tout le trafic vers l'ancienne version |
+
+Quelle que soit la stratégie, deux règles : garder l'ancien livrable disponible, et tester le retour arrière avant d'en avoir besoin. Attention aux changements de base de données : une colonne supprimée ne revient pas avec un retour arrière du code. On procède en plusieurs versions (ajouter la nouvelle colonne, utiliser les deux, puis supprimer l'ancienne plus tard).
+
+### Versionner ce qu'on livre
+Chaque livrable porte un numéro. La convention la plus courante est la **gestion sémantique de version** (Semantic Versioning) : `MAJEUR.MINEUR.CORRECTIF`, par exemple `1.4.2`.
+• On augmente CORRECTIF pour une correction compatible (`1.4.2` → `1.4.3`).
+• On augmente MINEUR pour un ajout compatible (`1.4.3` → `1.5.0`).
+• On augmente MAJEUR pour un changement qui casse la compatibilité (`1.5.0` → `2.0.0`).
+Dans un pipeline, une étiquette Git `v1.5.0` déclenche souvent la publication, et l'identifiant du commit (son empreinte SHA) sert à tracer exactement quelle version du code a produit quel fichier.
+
+### Un pipeline doit être rapide et fiable
+• **Rapide** : visez moins de 10 minutes pour le retour d'une demande de fusion. Au-delà, les développeurs n'attendent plus le résultat. On parallélise, on met en cache, on lance d'abord ce qui échoue souvent.
+• **Fiable** : un test qui échoue au hasard (test instable, en anglais flaky) détruit la confiance. Si l'équipe prend l'habitude de relancer jusqu'au vert, elle finit par ignorer les vrais échecs. Un test instable se répare ou se met en quarantaine, avec un ticket.
+• **Rouge = priorité** : quand la branche principale est cassée, on la répare avant de fusionner autre chose.
+
+### À toi de jouer
+Le projet `outil-inventaire` est un petit programme Python qui lit un fichier CSV d'équipements et produit un rapport. Le dépôt contient `src/`, `tests/`, `pyproject.toml` et `requirements.txt`. L'équipe veut :
+• un retour rapide sur chaque demande de fusion ;
+• un paquet `.whl` publié à chaque étiquette `v*` ;
+• un déploiement sur le serveur de test à chaque fusion dans `main`, et en production seulement après validation.
+
+1. Dessine le pipeline (étapes, travaux, ordre) pour une demande de fusion, puis pour une étiquette `v1.2.0`.
+2. Classe en artefact ou en cache : le dossier de téléchargement de pip, le fichier `.whl`, le rapport JUnit des tests, l'environnement virtuel `.venv`.
+3. Un collègue propose de reconstruire le paquet dans le travail de production « pour être sûr d'avoir la dernière version ». Que lui réponds-tu ?
+
+### Correction
+1. Demande de fusion : `lint` (ruff) puis `tests` (pytest, éventuellement en matrice sur plusieurs versions de Python). Pas de publication ni de déploiement. Branche `main` : les mêmes travaux, puis `build` (paquet `.whl` gardé en artefact), puis `deploy-test` automatique. Étiquette `v1.2.0` : `lint`, `tests`, `build`, `publish` (dépôt du `.whl` dans le registre de paquets ou sur la page de version), puis `deploy-prod` avec validation manuelle, qui installe exactement le fichier publié.
+2. Cache : le dossier de téléchargement de pip et `.venv` (ils accélèrent, on peut les recréer). Artefacts : le `.whl` (c'est le livrable) et le rapport JUnit (résultat à consulter ou à afficher dans l'interface).
+3. Reconstruire en production produit un fichier qui n'a pas été testé : une dépendance peut avoir changé entre-temps. La règle est de construire une fois et de promouvoir le même fichier ; si on veut une version plus récente, on relance tout le pipeline avec ses tests, et on peut vérifier l'empreinte SHA-256 du fichier déployé.
+"""
+
+    quiz {
+      pick: 5
+      question "Qu’est-ce qu’un exécuteur (runner) dans une CI ?" {
+        - "le fichier YAML qui décrit le pipeline"
+        + "la machine ou le conteneur qui exécute les commandes d'un travail"
+        - "la personne qui valide le déploiement en production"
+        - "le registre où l'on publie les paquets"
+        explanation: "Le runner reçoit un travail du serveur de CI et exécute ses commandes. Il peut être fourni par la plateforme (runner hébergé) ou installé sur ta propre machine (runner auto-hébergé). Le YAML décrit ce qu'il doit faire."
+      }
+      question "Pourquoi place-t-on le lint au début du pipeline ?" {
+        - "parce qu'il produit le paquet à publier"
+        + "parce qu'il est rapide et échoue souvent : le développeur a un retour immédiat"
+        - "parce qu'il ne peut pas s'exécuter après les tests"
+        - "parce qu'il remplace les tests unitaires"
+        explanation: "On lance en premier les vérifications rapides et souvent en échec, pour ne pas attendre de longs tests avant d'apprendre qu'il manque une virgule. Le lint ne remplace pas les tests : il vérifie le style et les erreurs évidentes, pas le comportement."
+      }
+      question "Quelle est la différence principale entre un artefact et un cache ?" {
+        + "l'artefact transmet ou conserve un résultat indispensable ; le cache accélère et peut être perdu sans casser le pipeline"
+        - "l'artefact est stocké sur le runner, le cache dans le dépôt Git"
+        - "l'artefact est toujours public, le cache toujours privé"
+        - "il n'y en a aucune, les deux mots sont synonymes"
+        explanation: "Un artefact est un produit du pipeline (paquet, rapport) dont un travail suivant ou un humain a besoin. Un cache évite de retélécharger des dépendances ; s'il est vide, le pipeline doit simplement être plus lent."
+      }
+      question "Que signifie « construire une fois, déployer partout » ?" {
+        - "on n'a le droit de déployer qu'une seule fois par jour"
+        - "on construit un paquet différent pour chaque environnement"
+        + "le même livrable, construit une seule fois, est promu du test jusqu'à la production"
+        - "on construit directement sur le serveur de production"
+        explanation: "Le fichier testé en préproduction doit être celui qui arrive en production. Reconstruire peut changer le contenu (nouvelle dépendance, autre outil). La configuration propre à chaque environnement est fournie au déploiement, pas intégrée dans le paquet."
+      }
+      question "Dans un déploiement bleu/vert, comment fait-on un retour arrière ?" {
+        - "on restaure une sauvegarde complète du serveur"
+        + "on rebascule le trafic vers l'environnement qui porte encore l'ancienne version"
+        - "on reconstruit l'ancienne version depuis le code source"
+        - "on attend que les utilisateurs rechargent la page"
+        explanation: "Bleu/vert garde deux environnements identiques. Après la bascule, l'ancien reste intact : revenir en arrière consiste à rediriger le trafic vers lui, ce qui est rapide. Il faut cependant faire attention aux changements de base de données."
+      }
+      question "Une version passe de 2.3.4 à quelle version si l’on ajoute une fonctionnalité compatible ?" {
+        - "2.3.5"
+        + "2.4.0"
+        - "3.0.0"
+        - "2.4.4"
+        explanation: "En gestion sémantique de version, un ajout compatible augmente le numéro MINEUR et remet le CORRECTIF à zéro : 2.4.0. 2.3.5 serait une simple correction, 3.0.0 un changement incompatible. 2.4.4 oublie de remettre le correctif à zéro."
+      }
+      question "Qu’est-ce qu’un déploiement canari ?" {
+        - "un déploiement fait uniquement la nuit"
+        - "le remplacement de tous les serveurs en même temps"
+        + "l'envoi de la nouvelle version à une petite part des utilisateurs, élargie si les indicateurs restent bons"
+        - "un déploiement sur un seul environnement de test isolé"
+        explanation: "Comme le canari des mineurs qui signalait le gaz, la petite part d'utilisateurs sert d'alerte. Si les erreurs augmentent, on renvoie tout le trafic vers l'ancienne version ; sinon on élargit progressivement."
+      }
+      question "Un test échoue une fois sur dix sans changement de code. Quelle est la bonne réaction ?" {
+        - "relancer le pipeline jusqu'à ce qu'il passe, sans rien noter"
+        - "supprimer définitivement le test"
+        + "le traiter comme un défaut : le réparer ou le mettre en quarantaine avec un ticket"
+        - "désactiver toute la CI le temps de comprendre"
+        explanation: "Un test instable (flaky) apprend à l'équipe à ignorer le rouge, ce qui laisse passer les vrais échecs. On le répare (souvent un problème de temps, d'ordre ou de dépendance externe) ou on l'isole temporairement, avec une trace pour y revenir."
+      }
+      question "Où doit se trouver la configuration propre à la production (adresse de la base, mot de passe) ?" {
+        - "écrite en dur dans le code source"
+        - "intégrée dans le paquet au moment de la construction"
+        + "fournie à l'environnement au moment du déploiement, les secrets dans un coffre ou les secrets de la CI"
+        - "dans le fichier README du dépôt"
+        explanation: "Le livrable doit être le même pour tous les environnements ; seule la configuration change. Elle est injectée au déploiement (variables, fichier de configuration géré à part), et les secrets restent dans un endroit protégé, jamais dans le dépôt."
+      }
+      question "Pourquoi le fichier de pipeline est-il stocké dans le dépôt ?" {
+        - "parce que les outils de CI ne savent pas lire un autre emplacement"
+        + "pour qu'il soit versionné, relu et tracé comme le code"
+        - "pour qu'il soit exécuté sur le poste du développeur"
+        - "pour éviter d'avoir à écrire des tests"
+        explanation: "Placer le pipeline dans le dépôt (pipeline as code) permet la revue, l'historique et le retour arrière d'une modification de la chaîne de livraison. Cela permet aussi de savoir quel pipeline a produit quelle version."
+      }
+      question "Quel danger pose un retour arrière du code après une migration qui a supprimé une colonne de la base ?" {
+        - "aucun, le retour arrière restaure aussi la base"
+        + "l'ancienne version du code attend une colonne qui n'existe plus"
+        - "le pipeline refuse de s'exécuter"
+        - "les artefacts sont supprimés"
+        explanation: "Le code se remet en place facilement, pas les données. On découpe donc les migrations en plusieurs versions compatibles : ajouter, utiliser les deux, puis supprimer l'ancienne colonne plus tard, quand plus aucune version n'en dépend."
+      }
+      question "Quelle durée de retour vise-t-on en général pour le pipeline d’une demande de fusion ?" {
+        - "moins de 10 secondes"
+        + "de l'ordre de 10 minutes au plus"
+        - "environ 2 heures"
+        - "une nuit complète"
+        explanation: "Au-delà d'une dizaine de minutes, les développeurs passent à autre chose et le retour arrive trop tard. 10 secondes est irréaliste dès qu'il y a de vrais tests. Les tests très longs se lancent plutôt la nuit, en plus du pipeline rapide."
+      }
+    }
+  }
+
+  module "github-actions" {
+    title: "Chapitre 3 : un pipeline complet avec GitHub Actions"
+    duration: "40min"
+    content: """
+### Où se trouve le workflow
+Sur GitHub, un pipeline s'appelle un **workflow**. C'est un fichier YAML placé dans le dossier `.github/workflows/` du dépôt, par exemple `.github/workflows/ci.yml`. Un dépôt peut en contenir plusieurs. GitHub les lit à chaque événement (push, demande de fusion appelée pull request, étiquette, horaire, bouton) et lance ceux dont le déclencheur correspond.
+
+Les travaux tournent sur des **runners hébergés** par GitHub (machines virtuelles Ubuntu, Windows ou macOS recréées à chaque travail) ou sur des **runners auto-hébergés**, installés sur tes propres machines.
+
+### Les clés principales
+| Clé | Rôle |
+|---|---|
+| `name` | nom affiché dans l'onglet Actions |
+| `on` | déclencheurs : `push`, `pull_request`, `workflow_dispatch` (bouton manuel), `schedule` (horaire cron, en UTC) |
+| `permissions` | droits du jeton automatique `GITHUB_TOKEN` ; toute permission non listée vaut `none` |
+| `jobs` | les travaux ; ils tournent **en parallèle** sauf si `needs` impose un ordre |
+| `runs-on` | type de runner : `ubuntu-latest`, `windows-latest`… |
+| `container` | image Docker dans laquelle exécuter les étapes du travail |
+| `steps` | suite d'étapes : `uses` appelle une action existante, `run` lance des commandes shell |
+| `needs` | travaux qui doivent réussir avant celui-ci |
+| `if` | condition d'exécution d'un travail ou d'une étape |
+| `strategy.matrix` | lance le même travail avec plusieurs valeurs (versions, systèmes) |
+| `environment` | environnement de déploiement, avec ses règles de protection et ses secrets |
+| `timeout-minutes` | durée maximale d'un travail ; 360 minutes (6 heures) par défaut |
+
+Une **action** est un morceau réutilisable : `actions/checkout` récupère le code du dépôt dans le runner, `actions/upload-artifact` conserve des fichiers. On l'appelle avec `uses: propriétaire/nom@version`. Le numéro de version des actions officielles change régulièrement : vérifie la version majeure actuelle sur la page de l'action avant de copier un exemple.
+
+### Le workflow du projet
+Le workflow ci-dessous est commenté ligne par ligne dans le bloc de code du chapitre. Il fait :
+• à chaque pull request vers `main` et à chaque push sur `main` : lint, puis tests sur trois versions de Python, puis construction du paquet ;
+• en plus, à chaque étiquette `v*` : création d'une page de version (release) avec les fichiers construits.
+
+Points à remarquer :
+• `permissions: contents: read` au niveau du workflow donne au jeton le **minimum** : lire le code. Seul le travail `release` reçoit `contents: write`, nécessaire pour créer la page de version.
+• Les étapes tournent dans un conteneur `python:3.12-slim` : la même image que sur ton poste avec Docker, ce qui rend les résultats reproductibles.
+• La matrice `python: ["3.11", "3.12", "3.13"]` crée **trois** travaux de tests en parallèle. Par défaut, `fail-fast` vaut `true` : si l'un échoue, GitHub annule les autres.
+• Les travaux ne partagent **rien** par défaut : chaque travail repart d'une machine vierge. Pour passer le paquet de `build` à `release`, on passe par un artefact (upload puis download). Les artefacts sont gardés 90 jours par défaut ; `retention-days` réduit cette durée.
+• La condition `if: startsWith(github.ref, 'refs/tags/v')` ne lance `release` que pour une étiquette qui commence par `v`.
+• L'outil `gh` (GitHub CLI) est déjà installé sur les runners Ubuntu de GitHub ; il lit son jeton dans la variable `GH_TOKEN`.
+
+### Expressions et variables
+Entre `${{` et `}}`, GitHub évalue une **expression** avant de lancer le shell : `${{ github.sha }}` (empreinte du commit), `${{ github.ref_name }}` (nom de la branche ou de l'étiquette), `${{ secrets.NOM }}` (un secret), `${{ matrix.python }}` (valeur de la matrice). Dans le shell, des variables d'environnement équivalentes existent : `$GITHUB_SHA`, `$GITHUB_REF_NAME`, `$GITHUB_REPOSITORY`.
+
+Attention : une expression est remplacée **dans le texte du script** avant son exécution. Si elle contient une donnée qu'un inconnu contrôle (titre d'une pull request, nom de branche), il peut injecter des commandes. On passe ces valeurs par une variable d'environnement et on les met entre guillemets (voir chapitre 5).
+
+### Lire un échec
+Dans l'onglet **Actions** du dépôt, chaque exécution montre ses travaux et leurs étapes. Une étape en échec affiche le code de sortie et le journal complet. Réflexe : lire la **première** erreur, pas la dernière ligne. Un exemple de sortie du travail de tests :
+```text
+FAILED tests/test_rapport.py::test_total_par_salle - AssertionError: assert 11 == 12
+1 failed, 23 passed in 0.84s
+Error: Process completed with exit code 1.
+```
+Le test `test_total_par_salle` attendait 12 et a obtenu 11 ; le code de sortie 1 de pytest fait échouer l'étape, donc le travail, donc les travaux qui en dépendent (`build` et `release` sont sautés).
+
+Pour bloquer une fusion tant que la CI est rouge, on active dans les réglages du dépôt une **règle de protection de branche** (ou un ruleset) sur `main` qui exige que les vérifications passent avant la fusion.
+
+### Déclencheurs utiles en plus
+```yaml
+on:
+  workflow_dispatch:          # bouton « Run workflow » dans l'interface
+  schedule:
+    - cron: "30 2 * * 1"      # chaque lundi à 02:30 UTC
+```
+Le bouton manuel ne fonctionne que si le fichier du workflow est présent sur la branche par défaut.
+
+### À toi de jouer
+1. Crée un dépôt de test sur GitHub avec un petit projet Python (une fonction `total(liste)` dans `src/outil/calcul.py` et un test dans `tests/test_calcul.py`). Ajoute le workflow du chapitre.
+2. Pousse une branche avec un test volontairement faux, ouvre une pull request et observe : quels travaux sont lancés, lesquels sont sautés ?
+3. Corrige le test, fusionne, puis crée et pousse une étiquette : `git tag v0.1.0` puis `git push origin v0.1.0`. Vérifie la page de version.
+4. Questions : combien de travaux tourne une pull request ? Que se passe-t-il si tu retires `permissions: contents: write` du travail `release` ?
+
+### Correction
+1. L'arborescence attendue : `pyproject.toml`, `requirements.txt` (éventuellement vide), `src/outil/__init__.py`, `src/outil/calcul.py`, `tests/test_calcul.py`, `.github/workflows/ci.yml`.
+2. Le travail `lint` passe, les trois travaux `tests` démarrent ; dès que le premier échoue, `fail-fast` annule les deux autres. `build` et `release` n'apparaissent pas comme exécutés (sautés), car `needs` exige la réussite des travaux précédents. La pull request affiche une croix rouge.
+3. Après la fusion, le push sur `main` relance lint, tests et build ; `release` est sauté (ce n'est pas une étiquette). Le push de l'étiquette `v0.1.0` relance le tout, et `release` crée la page `v0.1.0` avec le `.whl` et le `.tar.gz` de `dist/`.
+4. Une pull request lance 1 (`lint`) + 3 (`tests`) + 1 (`build`) = 5 travaux ; `release` est sauté. Sans `contents: write`, le jeton n'a que les droits du niveau workflow (`contents: read`) : `gh release create` échoue avec une erreur de permission (HTTP 403). C'est le comportement voulu : on donne l'écriture seulement au travail qui en a besoin.
+"""
+
+    codeblock "yaml" {
+      title: ".github/workflows/ci.yml : lint, tests, construction et publication"
+      code: """
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read                  # jeton en lecture seule par défaut
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    container: python:3.12-slim
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install ruff
+      - run: ruff check .
+
+  tests:
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    container: python:${{ matrix.python }}-slim
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+
+  build:
+    needs: tests
+    runs-on: ubuntu-latest
+    container: python:3.12-slim
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install build
+      - run: python -m build                 # produit dist/*.whl et dist/*.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paquet
+          path: dist/
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write             # seul ce travail peut écrire
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: paquet
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Dans quel dossier du dépôt place-t-on un workflow GitHub Actions ?" {
+        - ".github/actions/"
+        + ".github/workflows/"
+        - ".ci/"
+        - "à la racine, sous le nom .github-ci.yml"
+        explanation: "GitHub lit les fichiers YAML de .github/workflows/. Le dossier .github/actions/ sert parfois à ranger des actions locales réutilisables, mais il ne déclenche rien. .gitlab-ci.yml à la racine est la convention de GitLab."
+      }
+      question "Sans clé needs, comment s’exécutent les travaux d’un workflow ?" {
+        - "dans l'ordre où ils sont écrits"
+        + "en parallèle"
+        - "un seul à la fois, dans l'ordre alphabétique"
+        - "seulement le premier travail est lancé"
+        explanation: "Par défaut, les travaux d'un workflow démarrent en parallèle. needs crée une dépendance : le travail attend que ceux listés aient réussi. L'ordre d'écriture dans le fichier ne compte pas."
+      }
+      question "Une matrice déclare python: [3.11, 3.12] et os: [ubuntu-latest, windows-latest]. Combien de travaux sont créés ?" {
+        - "2"
+        - "3"
+        + "4"
+        - "6"
+        explanation: "La matrice crée toutes les combinaisons : 2 versions × 2 systèmes = 4 travaux. On peut en retirer avec exclude ou en ajouter avec include."
+      }
+      question "Le workflow déclare permissions: contents: read. Quel droit a le GITHUB_TOKEN sur les issues ?" {
+        - "lecture et écriture, comme par défaut"
+        - "lecture seule"
+        + "aucun, car toute permission non listée vaut none"
+        - "cela dépend du rôle de la personne qui a poussé"
+        explanation: "Dès qu'un bloc permissions est présent, seules les permissions listées sont accordées ; les autres valent none. C'est le moyen de donner au jeton le strict minimum."
+      }
+      question "Comment le travail release récupère-t-il le paquet construit par le travail build ?" {
+        - "automatiquement, car les travaux partagent le même disque"
+        - "en reconstruisant le paquet"
+        + "par un artefact : upload-artifact dans build, download-artifact dans release"
+        - "par le cache Git du dépôt"
+        explanation: "Chaque travail tourne sur une machine vierge : rien n'est partagé. Un artefact transporte les fichiers d'un travail à l'autre. Reconstruire violerait la règle « construire une fois »."
+      }
+      question "Quelle durée maximale a un travail GitHub Actions si timeout-minutes n’est pas précisé ?" {
+        - "10 minutes"
+        - "60 minutes"
+        + "360 minutes"
+        - "aucune limite"
+        explanation: "La valeur par défaut est 360 minutes, soit 6 heures. Il est conseillé de fixer une durée plus courte adaptée au travail, pour ne pas bloquer un runner avec un processus figé."
+      }
+      question "Que fait la condition if: startsWith(github.ref, « refs/tags/v ») sur un travail ?" {
+        - "elle crée une étiquette commençant par v"
+        + "elle ne lance le travail que si l'événement concerne une étiquette dont le nom commence par v"
+        - "elle lance le travail sur toutes les branches sauf main"
+        - "elle vérifie que la version de Python commence par v"
+        explanation: "github.ref vaut refs/heads/main pour la branche main et refs/tags/v1.0.0 pour l'étiquette v1.0.0. Le test startsWith filtre donc les étiquettes v*. Le travail est sauté dans les autres cas."
+      }
+      question "Un des trois travaux d’une matrice échoue. Que se passe-t-il par défaut pour les deux autres ?" {
+        - "ils continuent jusqu'au bout"
+        + "ils sont annulés, car fail-fast vaut true par défaut"
+        - "ils sont relancés automatiquement"
+        - "ils réussissent automatiquement"
+        explanation: "Avec fail-fast à true (valeur par défaut), GitHub annule les travaux en cours et en attente de la matrice dès qu'un échoue. On met fail-fast: false pour voir le résultat de toutes les combinaisons."
+      }
+      question "Quel déclencheur ajoute un bouton « Run workflow » dans l’interface ?" {
+        - "on: push"
+        - "on: schedule"
+        + "on: workflow_dispatch"
+        - "on: release"
+        explanation: "workflow_dispatch permet de lancer le workflow à la main, avec des paramètres éventuels. Il ne fonctionne que si le fichier est présent sur la branche par défaut. schedule lance selon un horaire cron en UTC."
+      }
+      question "Dans la sortie d’un travail, tu lis « Error: Process completed with exit code 1 » après une erreur de pytest. Que comprends-tu ?" {
+        - "le runner est tombé en panne"
+        + "la commande s'est terminée avec un code non nul, donc l'étape et le travail échouent"
+        - "GitHub a dépassé son quota de minutes"
+        - "le workflow contient une erreur de syntaxe YAML"
+        explanation: "Une étape run échoue dès que la commande renvoie un code de sortie différent de 0. pytest renvoie 1 quand un test échoue. Il faut lire plus haut la première erreur pour connaître le test fautif."
+      }
+      question "Pourquoi ne faut-il jamais écrire run: echo « ${{ github.event.pull_request.title }} » ?" {
+        - "parce que echo n'existe pas sur les runners Ubuntu"
+        + "parce que le titre, contrôlé par l'auteur de la pull request, est inséré tel quel dans le script et peut injecter des commandes"
+        - "parce que les titres de pull request sont des secrets"
+        - "parce que les expressions ne fonctionnent pas dans run"
+        explanation: "L'expression est remplacée dans le texte du script avant l'exécution. Un titre contenant une commande entre $( ) serait exécuté. On passe la valeur par une variable d'environnement (env:) et on la cite dans le shell."
+      }
+      question "Comment empêcher la fusion d’une pull request tant que la CI est rouge ?" {
+        - "en ajoutant exit 1 à la fin du workflow"
+        + "avec une règle de protection de branche (ou un ruleset) qui exige la réussite des vérifications"
+        - "en supprimant la branche main"
+        - "en passant le dépôt en privé"
+        explanation: "La CI informe, la règle de protection oblige : sur main, on exige que les vérifications choisies soient vertes, et souvent une revue approuvée, avant que le bouton de fusion soit disponible."
+      }
+    }
+  }
+
+  module "gitlab-ci" {
+    title: "Chapitre 4 : le même pipeline avec GitLab CI"
+    duration: "40min"
+    content: """
+### Le fichier .gitlab-ci.yml
+Sur GitLab (gitlab.com ou une instance installée par l'établissement), le pipeline est décrit dans **un** fichier à la racine du dépôt : `.gitlab-ci.yml`. Chaque push, demande de fusion (merge request) ou étiquette crée un pipeline. Les travaux tournent sur des **runners** : ceux de gitlab.com, ou un runner GitLab que tu installes sur une machine du réseau (paquet `gitlab-runner`), souvent avec l'exécuteur Docker.
+
+Différence de logique avec GitHub : GitLab organise les travaux en **étapes** (stages). Tous les travaux d'une même étape tournent en parallèle ; l'étape suivante ne commence que si l'étape précédente a réussi. Sans clé `stages`, les étapes par défaut sont, dans l'ordre : `.pre`, `build`, `test`, `deploy`, `.post`.
+
+### Les clés principales
+| Clé | Rôle |
+|---|---|
+| `stages` | liste ordonnée des étapes |
+| `default` | valeurs communes à tous les travaux (par exemple `image`) |
+| `image` | image Docker dans laquelle tourne le travail |
+| `stage` | étape à laquelle appartient un travail |
+| `script` | commandes du travail (obligatoire) ; `before_script` et `after_script` encadrent |
+| `rules` | conditions : `if`, `changes`, `when` |
+| `artifacts` | fichiers à garder : `paths`, `expire_in`, `reports` |
+| `cache` | fichiers à réutiliser entre pipelines : `key`, `paths` |
+| `needs` | lance un travail dès que ceux listés ont fini, sans attendre toute l'étape |
+| `environment` | environnement de déploiement (nom, adresse) |
+| `when: manual` | le travail attend un clic |
+| `allow_failure` | l'échec du travail ne fait pas échouer le pipeline |
+| `variables` | variables d'environnement |
+
+GitLab fournit beaucoup de **variables prédéfinies** : `$CI_COMMIT_SHA` (empreinte du commit), `$CI_COMMIT_SHORT_SHA` (empreinte courte), `$CI_COMMIT_BRANCH` (branche, absente pour une étiquette), `$CI_COMMIT_TAG` (étiquette, absente pour une branche), `$CI_DEFAULT_BRANCH` (branche par défaut), `$CI_PIPELINE_SOURCE` (origine : `push`, `merge_request_event`, `schedule`…), `$CI_JOB_TOKEN` (jeton temporaire du travail), `$CI_API_V4_URL` et `$CI_PROJECT_ID`.
+
+### Le pipeline du projet
+Le fichier proposé dans le bloc de code fait la même chose que le workflow GitHub du chapitre 3 :
+• étape `lint` : `ruff check .` ;
+• étape `test` : `pytest` sur trois versions de Python grâce à `parallel: matrix`, avec un rapport JUnit que GitLab affiche dans la merge request ;
+• étape `build` : `python -m build`, le dossier `dist/` est gardé une semaine en artefact ;
+• étape `publish` : seulement pour une étiquette, dépôt du `.whl` dans le registre de paquets génériques du projet avec `curl` et le jeton du travail ;
+• étape `deploy` : déploiement en production **manuel**, seulement sur une étiquette.
+
+Points à remarquer :
+• Le bloc `workflow: rules` évite les pipelines en double : un pipeline pour la merge request, un pour la branche par défaut, un pour les étiquettes, et rien d'autre.
+• `rules: - if: $CI_COMMIT_TAG` : le travail n'existe que si la variable est définie, donc pour une étiquette.
+• Les artefacts d'une étape précédente sont **téléchargés automatiquement** par les travaux des étapes suivantes. Avec `needs`, seuls les artefacts des travaux listés sont récupérés.
+• Le jeton `$CI_JOB_TOKEN` est créé pour le travail et expire avec lui : pas de mot de passe stocké pour publier dans le registre du projet.
+• Le cache pip est rangé dans le projet (`PIP_CACHE_DIR`) parce que le cache GitLab ne peut sauvegarder que des chemins situés dans le répertoire du projet.
+
+### Vérifier le fichier avant de pousser
+Dans l'interface, **Build > Pipeline editor** valide la syntaxe et affiche le graphe des étapes. L'outil `glab` (GitLab CLI) offre aussi `glab ci lint`. Une erreur de syntaxe donne un pipeline en échec immédiat avec le message `yaml invalid`.
+
+### Lire un pipeline GitLab
+Dans **Build > Pipelines**, chaque pipeline montre ses étapes en colonnes. Un travail en échec est rouge ; ceux des étapes suivantes restent « skipped ». Un travail manuel affiche un bouton de lecture. Les artefacts se téléchargent depuis la page du travail, et le rapport JUnit apparaît dans l'onglet Tests du pipeline et dans la merge request.
+
+Pour empêcher une fusion tant que le pipeline est rouge : **Settings > Merge requests > Pipelines must succeed** (selon la version, l'option peut s'appeler un peu différemment). Pour protéger la production : branches et étiquettes protégées (**Settings > Repository**), et environnement protégé.
+
+### Comparaison rapide
+| Besoin | GitHub Actions | GitLab CI |
+|---|---|---|
+| Fichier | `.github/workflows/*.yml` (plusieurs) | `.gitlab-ci.yml` (un, qui peut en inclure d'autres) |
+| Ordre | parallèle, `needs` pour enchaîner | étapes successives, `needs` pour court-circuiter |
+| Condition | `if:` | `rules: - if:` |
+| Garder des fichiers | actions upload/download-artifact | `artifacts:` (transmis automatiquement aux étapes suivantes) |
+| Bouton manuel | environnement avec approbation, ou `workflow_dispatch` | `when: manual` |
+| Jeton automatique | `GITHUB_TOKEN` | `CI_JOB_TOKEN` |
+
+### À toi de jouer
+1. Importe ton projet du chapitre 3 dans GitLab et ajoute le `.gitlab-ci.yml` du chapitre.
+2. Pousse sur une branche et ouvre une merge request. Combien de travaux sont créés ? Lesquels ne le sont pas ?
+3. Tu lis dans le travail `publish` : `curl: (22) The requested URL returned error: 403`. Donne deux causes possibles.
+4. Un camarade a écrit ce travail ; trouve les deux erreurs :
+```yaml
+deploy-prod:
+  stage: deploiement
+  script: ./deploy.sh
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  when: manual
+```
+
+### Correction
+2. Pour une merge request : `ruff` (étape lint), trois travaux `pytest` créés par la matrice (étape test) et `paquet` (étape build), soit 5 travaux. `publier-paquet` et `deploy-prod` ne sont pas créés, car `$CI_COMMIT_TAG` n'est pas défini.
+3. Le jeton du travail n'a pas le droit d'écrire dans le registre (registre de paquets désactivé dans le projet, ou droits insuffisants de l'utilisateur qui a déclenché le pipeline, car `CI_JOB_TOKEN` hérite de ses droits) ; ou un paquet de même nom, version et fichier existe déjà et le projet refuse les doublons. Le journal complet de `curl` (ajoute `--fail-with-body` pour voir le message du serveur) permet de trancher.
+4. L'étape `deploiement` n'existe pas dans `stages` (le fichier déclare `deploy`) : GitLab refuse le fichier avec une erreur de syntaxe. Ensuite, `when: manual` est écrit au niveau du travail alors que `rules` est utilisé : il faut le mettre dans la règle (`- if: ...` puis `when: manual` sous ce `if`), sinon GitLab signale que `when` ne peut pas être combiné ainsi avec `rules`. Version corrigée : `stage: deploy` et `rules: - if: $CI_COMMIT_TAG` avec `when: manual` dans la règle.
+"""
+
+    codeblock "yaml" {
+      title: ".gitlab-ci.yml : lint, tests, construction, publication et déploiement manuel"
+      code: """
+stages: [lint, test, build, publish, deploy]
+
+default:
+  image: python:3.12-slim
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+cache:
+  key: pip
+  paths: [.cache/pip]
+
+ruff:
+  stage: lint
+  script:
+    - pip install ruff
+    - ruff check .
+
+pytest:
+  stage: test
+  image: python:$PYTHON_VERSION-slim
+  parallel:
+    matrix:
+      - PYTHON_VERSION: ["3.11", "3.12", "3.13"]
+  script:
+    - pip install -r requirements.txt pytest
+    - python -m pytest -q --junitxml=rapport.xml
+  artifacts:
+    when: always
+    reports:
+      junit: rapport.xml
+
+paquet:
+  stage: build
+  script:
+    - pip install build
+    - python -m build
+  artifacts:
+    paths: [dist/]
+    expire_in: 1 week
+
+publier-paquet:
+  stage: publish
+  image: curlimages/curl:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - |
+      for f in dist/*.whl; do
+        curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "$f" \
+          "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/outil-inventaire/$CI_COMMIT_TAG/$(basename "$f")"
+      done
+
+deploy-prod:
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual
+  environment:
+    name: production
+  script:
+    - ./deploy.sh "$CI_COMMIT_TAG"
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelles sont les étapes par défaut d’un pipeline GitLab si la clé stages est absente ?" {
+        - "lint, test, deploy"
+        + ".pre, build, test, deploy, .post"
+        - "build, release, deploy"
+        - "il n'y en a pas, la clé stages est obligatoire"
+        explanation: "GitLab fournit par défaut les étapes .pre, build, test, deploy et .post, dans cet ordre. La clé stages permet de définir ses propres étapes ; .pre et .post restent toujours la première et la dernière."
+      }
+      question "Comment s’exécutent deux travaux de la même étape GitLab ?" {
+        - "l'un après l'autre, dans l'ordre du fichier"
+        + "en parallèle, et l'étape suivante attend qu'ils aient réussi"
+        - "un seul des deux est choisi au hasard"
+        - "seulement si le premier échoue"
+        explanation: "Les travaux d'une étape tournent en parallèle (si assez de runners sont disponibles). L'étape suivante commence quand l'étape courante a réussi. needs permet de démarrer un travail plus tôt, dès que ses dépendances sont finies."
+      }
+      question "Que fait la règle rules: - if: $CI_COMMIT_TAG sur un travail ?" {
+        - "elle crée une étiquette avec l'empreinte du commit"
+        + "le travail n'est ajouté au pipeline que si le pipeline a été déclenché par une étiquette"
+        - "elle publie l'étiquette sur GitHub"
+        - "elle fait échouer le pipeline si aucune étiquette n'existe"
+        explanation: "CI_COMMIT_TAG n'est définie que pour un pipeline d'étiquette. La condition est vraie seulement dans ce cas ; sinon le travail n'est pas créé du tout (il n'apparaît pas, il n'est pas « skipped »)."
+      }
+      question "Quelle variable GitLab contient un jeton temporaire valable pendant le travail ?" {
+        - "CI_COMMIT_SHA"
+        - "CI_DEFAULT_BRANCH"
+        + "CI_JOB_TOKEN"
+        - "GITHUB_TOKEN"
+        explanation: "CI_JOB_TOKEN est créé pour chaque travail et expire à sa fin. Il permet par exemple de publier dans le registre du projet sans stocker de mot de passe. CI_COMMIT_SHA est l'empreinte du commit, GITHUB_TOKEN l'équivalent côté GitHub."
+      }
+      question "Que signifie expire_in: 1 week sous artifacts ?" {
+        - "le travail doit se terminer en moins d'une semaine"
+        + "les fichiers gardés seront supprimés une semaine après leur création"
+        - "le cache est vidé chaque semaine"
+        - "le pipeline est relancé chaque semaine"
+        explanation: "expire_in fixe la durée de conservation des artefacts du travail. Sans valeur, c'est le réglage par défaut de l'instance qui s'applique. Cela n'a rien à voir avec la durée du travail ni avec le cache."
+      }
+      question "Un travail de l’étape build produit dist/ en artefact. Comment un travail de l’étape publish y accède-t-il, sans needs ?" {
+        - "il doit relancer python -m build"
+        + "les artefacts des étapes précédentes sont téléchargés automatiquement"
+        - "il doit cloner à nouveau le dépôt avec dist/"
+        - "il ne peut pas y accéder"
+        explanation: "Par défaut, un travail récupère les artefacts de tous les travaux des étapes précédentes. Avec needs, il ne récupère que ceux des travaux listés. On peut aussi limiter avec dependencies."
+      }
+      question "Que fait when: manual placé dans une règle de déploiement ?" {
+        - "le travail est supprimé du pipeline"
+        - "le travail tourne sur le poste du développeur"
+        + "le travail est créé mais attend qu'une personne clique pour démarrer"
+        - "le travail démarre automatiquement après une minute"
+        explanation: "Un travail manuel apparaît avec un bouton de lecture. Associé à une étiquette protégée et à un environnement protégé, c'est le moyen simple d'obtenir une livraison continue : tout est prêt, une personne autorisée déclenche la mise en production."
+      }
+      question "Pourquoi le cache pip est-il placé dans $CI_PROJECT_DIR/.cache/pip ?" {
+        - "parce que pip refuse tout autre dossier"
+        + "parce que le cache GitLab ne sauvegarde que des chemins situés dans le répertoire du projet"
+        - "parce que ce dossier est automatiquement publié"
+        - "pour que le cache soit poussé dans le dépôt Git"
+        explanation: "Les chemins de cache et d'artefacts doivent être relatifs au répertoire du projet. On indique donc à pip de ranger ses téléchargements dans le projet avec PIP_CACHE_DIR. Le dossier ne doit pas être commité ; ajoute-le à .gitignore."
+      }
+      question "Que produit l’option --junitxml=rapport.xml de pytest déclarée sous artifacts: reports: junit ?" {
+        - "une copie des tests au format Java"
+        + "un rapport que GitLab affiche dans l'onglet Tests et dans la merge request"
+        - "un paquet installable"
+        - "une liste des dépendances vulnérables"
+        explanation: "Le format JUnit XML est un standard de rapport de tests. Déclaré comme rapport, GitLab l'analyse et affiche les tests échoués directement dans la merge request. when: always garde le rapport même quand les tests échouent."
+      }
+      question "Quel est le rôle du bloc workflow: rules ?" {
+        - "il définit l'ordre des étapes"
+        + "il décide si un pipeline entier est créé, ce qui évite par exemple les pipelines en double"
+        - "il liste les runners autorisés"
+        - "il remplace la clé script"
+        explanation: "workflow: rules s'applique au pipeline et non à un travail. Sans lui, un push sur une branche qui a une merge request ouverte peut créer deux pipelines (branche et merge request). Les règles listent les cas où un pipeline doit exister."
+      }
+      question "Un pipeline échoue aussitôt avec le message « yaml invalid ». Quel outil t’aide à trouver l’erreur avant de pousser ?" {
+        - "git status"
+        + "l'éditeur de pipeline de GitLab (ou glab ci lint)"
+        - "pytest --collect-only"
+        - "ruff format"
+        explanation: "L'éditeur de pipeline (Build > Pipeline editor) valide la syntaxe et la structure du fichier, et dessine le graphe des étapes. glab ci lint fait la même vérification en ligne de commande. ruff et pytest concernent le code Python."
+      }
+      question "Combien de travaux crée parallel: matrix: - PYTHON_VERSION: [3.11, 3.12, 3.13] ?" {
+        - "1"
+        + "3"
+        - "6"
+        - "9"
+        explanation: "Une seule variable avec trois valeurs donne trois travaux, un par valeur. Avec deux variables, GitLab crée toutes les combinaisons, comme la matrice de GitHub."
+      }
+    }
+  }

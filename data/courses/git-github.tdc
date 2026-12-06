@@ -1,0 +1,1982 @@
+tdc-version: 2
+type: course
+
+course "git-github" {
+  title: "Git et GitHub : gérer les versions de ton code"
+  description: """
+Ce cours t'apprend à suivre l'historique d'un projet avec Git, à travailler à plusieurs avec un dépôt distant sur GitHub ou GitLab, et à éviter les erreurs qui coûtent cher (travail perdu, historique cassé, mot de passe publié). Il s'adresse aux élèves de bac pro CIEL, BTS SIO (SISR et SLAM), BTS CIEL et BUT, et à toute personne qui écrit des scripts, des fichiers de configuration ou du code.
+
+À la fin, tu sauras :
+• expliquer ce qu'est la gestion de versions et le rôle des trois zones de Git (répertoire de travail, index, dépôt) ;
+• configurer Git, créer un dépôt, enregistrer des modifications avec des messages de commit clairs ;
+• lire l'historique et les différences avec git log, git diff et git show ;
+• annuler une erreur avec la bonne commande (restore, commit --amend, revert, reset) sans perdre de travail ;
+• créer des branches, les fusionner et résoudre un conflit à la main ;
+• cloner, récupérer et envoyer du travail (clone, fetch, pull, push) avec une clé SSH ;
+• contribuer à un projet par un fork et une pull request (merge request sur GitLab), et relire celle d'un autre ;
+• écrire un .gitignore et réagir correctement si un secret a été commité.
+
+Chaque chapitre contient un exercice pratique avec sa correction, à faire dans un terminal (Debian/Ubuntu, macOS, ou Git Bash et PowerShell sous Windows), et une banque de questions tirées au hasard.
+
+Prérequis : utiliser un terminal (se déplacer avec cd, lister avec ls, éditer un fichier texte). Aucune connaissance de Git n'est nécessaire.
+"""
+  category: "devops"
+  level: "beginner"
+  duration: "6h"
+  icon: "AccountTree"
+  keywords: ["git", "github", "gitlab", "commit", "branche", "merge", "conflit", "pull request", "merge request", "fork", "clone", "push", "pull", "fetch", "ssh", "gitignore", "revert", "reset", "versionnement"]
+
+  module "git-principes" {
+    title: "Chapitre 1 : la gestion de versions et la configuration de Git"
+    duration: "30min"
+    content: """
+### Le problème
+Sans outil, un projet finit souvent comme ceci : `rapport.docx`, `rapport-v2.docx`, `rapport-final.docx`, `rapport-final-VRAI.docx`. Personne ne sait ce qui a changé entre deux versions, ni qui l'a changé, ni comment revenir à la version d'hier quand une modification casse tout. À deux ou trois, c'est pire : chacun écrase le travail de l'autre.
+
+Un **logiciel de gestion de versions** (version control system, VCS) enregistre l'état d'un projet à des moments choisis, garde l'historique complet, indique l'auteur et la raison de chaque modification, et permet de travailler à plusieurs en parallèle puis de rassembler le travail.
+
+### Git en quelques faits
+• Git a été créé en 2005 par Linus Torvalds pour gérer le code du noyau Linux. C'est aujourd'hui l'outil le plus utilisé.
+• Git est **distribué** : chaque copie d'un dépôt contient tout l'historique. Tu peux enregistrer, consulter l'historique et créer des branches sans réseau. Un serveur (GitHub, GitLab, un serveur interne) sert seulement de point de rendez-vous.
+• Git ne sert pas qu'au code : scripts d'administration, fichiers de configuration (`/etc`), documentation en Markdown, schémas réseau au format texte.
+• **Git n'est pas GitHub.** Git est le logiciel libre installé sur ta machine. GitHub (Microsoft) et GitLab sont des services en ligne qui hébergent des dépôts Git et ajoutent des outils de collaboration (pull requests, tickets, intégration continue).
+
+### Le vocabulaire de base
+• **Dépôt** (repository, « repo ») : le dossier du projet plus son historique, rangé dans un sous-dossier caché `.git`.
+• **Commit** : un instantané enregistré du projet, avec un auteur, une date, un message et un identifiant unique.
+• **Identifiant de commit** (hash) : une empreinte de 40 caractères hexadécimaux, par exemple `880cf20a…`. On en tape souvent les 7 premiers caractères.
+• **Branche** : une ligne de développement, en pratique une étiquette qui pointe vers un commit.
+
+### Les trois zones
+C'est la notion la plus importante du cours. Un fichier passe par trois endroits :
+
+| Zone | Nom anglais | Ce qu'elle contient |
+|---|---|---|
+| Répertoire de travail | working tree | les fichiers tels que tu les modifies |
+| Index | staging area, index | ce qui partira dans le prochain commit |
+| Dépôt | repository (`.git`) | les commits enregistrés |
+
+`git add` copie une modification du répertoire de travail vers l'index ; `git commit` enregistre le contenu de l'index dans le dépôt. Cette étape intermédiaire te permet de choisir précisément ce que contient chaque commit : tu peux modifier cinq fichiers et n'en commiter que deux.
+
+### Installer Git
+• Debian/Ubuntu : `sudo apt install git`
+• Windows : l'installeur de git-scm.com, qui fournit aussi **Git Bash** ; ou `winget install --id Git.Git -e`
+• macOS : `xcode-select --install` installe Git avec les outils en ligne de commande
+Vérifie avec `git --version`. Les commandes `git switch` et `git restore` utilisées dans ce cours existent depuis Git 2.23 (2019) : toute distribution actuelle les fournit (Debian 12 a Git 2.39).
+
+### Configurer Git une fois pour toutes
+Chaque commit porte un nom et une adresse électronique. Git refuse de commiter tant que tu ne les as pas définis.
+
+```bash
+git config --global user.name "Camille Martin"
+git config --global user.email "camille.martin@example.org"
+git config --global init.defaultBranch main
+git config --global core.editor nano
+git config --list --show-origin
+```
+
+• `--global` écrit dans `~/.gitconfig` (ton compte) ; sans option, ou avec `--local`, la valeur ne vaut que pour le dépôt courant (`.git/config`) ; `--system` vaut pour tous les comptes de la machine. La valeur la plus locale l'emporte.
+• `init.defaultBranch main` donne le nom `main` à la première branche des nouveaux dépôts (option disponible depuis Git 2.28). Sans elle, certaines versions l'appellent encore `master`.
+• `core.editor` choisit l'éditeur ouvert pour écrire les messages de commit (`nano` est plus simple que `vim` pour débuter).
+• Sous Windows, l'installeur règle `core.autocrlf` pour convertir les fins de ligne (CRLF sous Windows, LF ailleurs). Laisse ce réglage par défaut au début.
+
+L'adresse que tu mets dans `user.email` sera **publique** si tu publies tes commits. GitHub propose une adresse de masquage du type `identifiant@users.noreply.github.com` (réglages du compte, rubrique Emails) si tu ne veux pas exposer ton adresse personnelle.
+
+### Créer un dépôt
+```bash
+mkdir site-club-info && cd site-club-info
+git init
+ls -a          # le dossier .git est apparu
+git status
+```
+
+`git init` crée le sous-dossier `.git`. Ne le modifie jamais à la main, et ne le supprime pas : il contient tout l'historique. Pour récupérer un dépôt qui existe déjà ailleurs, on utilise `git clone` (chapitre 7).
+
+### À toi de jouer
+1. Installe Git, puis configure ton nom, ton adresse, la branche par défaut `main` et l'éditeur `nano`.
+2. Affiche ta configuration avec la commande qui indique de quel fichier vient chaque valeur.
+3. Crée un dossier `notes-reseau`, transforme-le en dépôt et affiche son état.
+4. Dans ce dépôt seulement, utilise une autre adresse : `prenom.nom@lycee.example`. Vérifie quelle adresse sera utilisée.
+
+### Correction
+1. `git config --global user.name "Prénom Nom"`, `git config --global user.email "adresse"`, `git config --global init.defaultBranch main`, `git config --global core.editor nano`.
+2. `git config --list --show-origin` : chaque ligne commence par `file:/home/toi/.gitconfig` ou `file:.git/config`.
+3. `mkdir notes-reseau && cd notes-reseau && git init && git status`. Résultat attendu : `On branch main`, `No commits yet`, `nothing to commit`.
+4. Dans le dossier : `git config user.email "prenom.nom@lycee.example"` (sans `--global`, la valeur va dans `.git/config`). Vérification : `git config user.email` affiche la nouvelle adresse, car la valeur locale l'emporte sur la globale. Hors de ce dépôt, c'est l'adresse globale qui reste utilisée.
+"""
+
+    codeblock "bash" {
+      title: "Premier réglage et premier dépôt"
+      code: """
+git --version
+git config --global user.name "Camille Martin"
+git config --global user.email "camille.martin@example.org"
+git config --global init.defaultBranch main
+git config --list --show-origin | grep user
+mkdir site-club-info && cd site-club-info
+git init
+git status
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelle différence y a-t-il entre Git et GitHub ?" {
+        - "ce sont deux noms du même logiciel"
+        + "Git est le logiciel de gestion de versions, GitHub un service en ligne qui héberge des dépôts Git"
+        - "GitHub est la version graphique de Git, installée sur le poste"
+        - "Git ne fonctionne que connecté à GitHub"
+        explanation: "Git est un logiciel libre qui tourne sur ta machine et fonctionne sans réseau. GitHub, comme GitLab, héberge des dépôts Git et ajoute la collaboration (pull requests, tickets, CI). On peut utiliser Git sans jamais créer de compte GitHub."
+      }
+      question "Que signifie « Git est distribué » ?" {
+        - "le code est découpé en morceaux sur plusieurs serveurs"
+        - "Git est distribué gratuitement"
+        + "chaque copie du dépôt contient l'historique complet et peut travailler sans serveur"
+        - "les commits sont envoyés automatiquement à tous les membres"
+        explanation: "Dans un système distribué, chaque clone est un dépôt complet : historique, branches, commits possibles hors ligne. Le serveur n'est qu'un point d'échange. Rien n'est envoyé automatiquement : il faut un git push."
+      }
+      question "Quel est le rôle de l’index (staging area) ?" {
+        - "stocker les anciennes versions des fichiers"
+        + "préparer exactement ce qui entrera dans le prochain commit"
+        - "lister les branches du dépôt"
+        - "garder une copie de sauvegarde sur le serveur"
+        explanation: "L'index est la zone intermédiaire entre le répertoire de travail et le dépôt. git add y place des modifications, git commit enregistre son contenu. Les anciennes versions sont dans le dépôt (.git), pas dans l'index."
+      }
+      question "Quelle commande enregistre ton nom pour tous tes dépôts ?" {
+        - "git user.name « Camille Martin »"
+        - "git config user.name « Camille Martin »"
+        + "git config --global user.name « Camille Martin »"
+        - "git init --name « Camille Martin »"
+        explanation: "--global écrit dans ~/.gitconfig, valable pour tous tes dépôts. Sans --global, la valeur n'est enregistrée que dans le dépôt courant (.git/config). Les autres syntaxes n'existent pas."
+      }
+      question "Une adresse est définie en --global et une autre dans .git/config du dépôt. Laquelle est utilisée dans ce dépôt ?" {
+        + "celle de .git/config, car la valeur la plus locale l'emporte"
+        - "celle de --global, car elle a été définie en premier"
+        - "aucune, Git affiche une erreur de conflit"
+        - "les deux, séparées par une virgule"
+        explanation: "Git lit les niveaux system, global puis local ; la dernière valeur lue gagne. C'est utile pour utiliser une adresse professionnelle dans un seul dépôt. git config --list --show-origin montre d'où vient chaque valeur."
+      }
+      question "Que crée la commande git init ?" {
+        - "un compte sur GitHub"
+        - "un premier commit vide"
+        + "un sous-dossier caché .git qui contiendra l'historique"
+        - "une copie d'un dépôt distant"
+        explanation: "git init crée .git dans le dossier courant ; aucun commit n'existe encore (git status affiche No commits yet). Copier un dépôt distant, c'est git clone."
+      }
+      question "À quoi sert git config --global init.defaultBranch main ?" {
+        - "à renommer la branche courante en main"
+        + "à nommer main la première branche des dépôts créés ensuite"
+        - "à interdire les commits sur une autre branche que main"
+        - "à envoyer automatiquement la branche main sur le serveur"
+        explanation: "Ce réglage (Git 2.28 et plus) ne touche que les nouveaux dépôts créés par git init. Pour renommer une branche existante, on utilise git branch -m."
+      }
+      question "Combien de caractères hexadécimaux compte l’identifiant complet d’un commit avec le format par défaut (SHA-1) ?" {
+        - "7"
+        - "16"
+        + "40"
+        - "64"
+        explanation: "Une empreinte SHA-1 fait 160 bits, soit 40 caractères hexadécimaux. On n'en affiche souvent que 7 (git log --oneline), ce qui suffit à l'identifier dans un petit dépôt. 64 caractères correspondraient à SHA-256, format encore optionnel."
+      }
+      question "Tu supprimes par erreur le dossier .git d’un projet sans copie ailleurs. Que se passe-t-il ?" {
+        - "rien, Git le recrée au prochain commit"
+        - "seule la configuration locale est perdue"
+        + "tout l'historique et les branches sont perdus, il ne reste que les fichiers actuels"
+        - "les fichiers du projet sont aussi supprimés"
+        explanation: "Le dossier .git est le dépôt lui-même : commits, branches, configuration locale. Les fichiers du répertoire de travail restent, mais sans historique. Un clone sur un serveur ou une autre machine serait la seule sauvegarde."
+      }
+      question "Quelle commande affiche chaque réglage avec le fichier d’où il provient ?" {
+        - "git status --config"
+        - "git config --global"
+        + "git config --list --show-origin"
+        - "git log --config"
+        explanation: "git config --list liste les réglages, --show-origin ajoute leur fichier source. C'est le premier réflexe quand Git n'utilise pas le nom ou l'adresse attendus."
+      }
+      question "Pourquoi faut-il réfléchir à l’adresse mise dans user.email ?" {
+        - "parce que Git envoie un courriel à chaque commit"
+        + "parce qu'elle est inscrite dans chaque commit et devient visible si le dépôt est publié"
+        - "parce qu'elle sert de mot de passe pour GitHub"
+        - "parce qu'une adresse invalide empêche git init"
+        explanation: "L'adresse fait partie de chaque commit. Sur un dépôt public, n'importe qui peut la lire. GitHub propose une adresse noreply pour éviter d'exposer une adresse personnelle. Elle ne sert pas à l'authentification."
+      }
+    }
+  }
+
+  module "git-commit" {
+    title: "Chapitre 2 : enregistrer des modifications avec add et commit"
+    duration: "35min"
+    content: """
+### Le cycle de travail
+Tu vas répéter ces quatre gestes des centaines de fois :
+1. modifier des fichiers ;
+2. regarder l'état avec `git status` ;
+3. choisir ce qui part dans le commit avec `git add` ;
+4. enregistrer avec `git commit -m "message"`.
+
+### Lire git status
+```text
+$ git status
+On branch main
+
+No commits yet
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	README.md
+```
+
+Git distingue les fichiers **non suivis** (untracked : Git ne les connaît pas encore), **modifiés** (modified, pas encore dans l'index) et **indexés** (staged, prêts pour le commit). La forme courte `git status -s` est plus lisible quand il y a beaucoup de fichiers :
+
+| Code | Signification |
+|---|---|
+| `??` | fichier non suivi |
+| `A ` | nouveau fichier ajouté à l'index |
+| ` M` | modifié, modification pas encore indexée |
+| `M ` | modifié et indexé |
+| `MM` | indexé, puis modifié de nouveau après le `git add` |
+| `D ` | suppression indexée |
+
+La première colonne décrit l'index, la seconde le répertoire de travail.
+
+### git add
+• `git add README.md` : un fichier ;
+• `git add scripts/` : tout un dossier ;
+• `git add .` : tout ce qui a changé dans le dossier courant et ses sous-dossiers (pratique, mais vérifie avant avec `git status` pour ne rien ajouter par erreur) ;
+• `git add -p` : Git te montre chaque bloc modifié et te demande s'il faut l'ajouter (`y` oui, `n` non, `q` quitter). Idéal pour séparer deux corrections faites dans le même fichier.
+
+Point important : `git add` copie le contenu **au moment où tu le lances**. Si tu modifies encore le fichier ensuite, `git status -s` affiche `MM` : il faut refaire `git add` pour inclure la nouvelle modification.
+
+### git commit
+• `git commit -m "Ajoute la page d'accueil"` : enregistre l'index avec ce message ;
+• `git commit` sans `-m` ouvre l'éditeur pour écrire un message long ;
+• `git commit -a -m "…"` (ou `-am`) indexe d'abord tous les fichiers **déjà suivis** qui ont été modifiés. Attention : les fichiers nouveaux (`??`) ne sont pas inclus.
+
+Git répond par une ligne qui résume le commit :
+```text
+[main 880cf20] Ajoute le README
+ 1 file changed, 1 insertion(+)
+ create mode 100644 README.md
+```
+
+### Supprimer ou renommer un fichier suivi
+• `git rm ancien.txt` supprime le fichier et indexe la suppression ;
+• `git rm --cached config.local` retire le fichier du suivi **sans le supprimer** du disque (utile au chapitre 9) ;
+• `git mv avant.sh apres.sh` renomme et indexe le renommage.
+
+### Écrire un bon message de commit
+Le message sert à la personne qui lira l'historique dans six mois, souvent toi. La documentation de Git conseille : une première ligne courte de moins de 50 caractères qui résume le changement, une ligne vide, puis un texte plus détaillé si besoin (lignes d'environ 72 caractères).
+
+Règles pratiques :
+• une première ligne qui dit **ce que fait** le commit, à l'impératif ou au présent : « Ajoute le script de sauvegarde », « Corrige le masque du VLAN 20 » ;
+• le corps explique **pourquoi**, pas comment (le comment se lit dans le diff) ;
+• **un commit = un changement logique**. Ne mélange pas une correction de bug et un changement de mise en forme ;
+• à éviter : « modif », « update », « ça marche », « wip », « fix bug ».
+
+Exemple de message complet :
+```text
+Corrige le bail DHCP du VLAN élèves
+
+Le bail global de 12 h gardait des adresses occupées après le
+départ des élèves, et le pool était plein à 10 h. Le bail du
+sous-réseau 20 passe à 8 h.
+```
+
+Beaucoup de projets suivent la convention **Conventional Commits** : un type en tête (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `ci:`), par exemple `fix: corrige le calcul du masque`. Si le projet que tu rejoins l'utilise, respecte-la.
+
+### À toi de jouer
+Dans ton dépôt `notes-reseau` :
+1. Crée `README.md` contenant `# Notes réseau` et `vlans.md` contenant `VLAN 10 : administration`. Affiche l'état court.
+2. Commite seulement `README.md` avec un message adapté.
+3. Ajoute la ligne `VLAN 20 : élèves` à `vlans.md`, indexe le fichier, puis ajoute encore `VLAN 30 : serveurs`. Que montre `git status -s` ? Que contiendrait un commit lancé maintenant ?
+4. Fais un commit qui contient bien les trois VLAN.
+5. Réécris ces deux messages trop vagues : « modif » (après avoir ajouté une règle de pare-feu qui autorise le SSH depuis le VLAN admin) et « fix » (après avoir corrigé une faute dans l'adresse de la passerelle).
+
+### Correction
+1. `git status -s` affiche `?? README.md` et `?? vlans.md`.
+2. `git add README.md` puis `git commit -m "Ajoute le README"`. `git status -s` n'affiche plus que `?? vlans.md`.
+3. Après `git add vlans.md` puis une nouvelle modification, l'état est `AM vlans.md` (nouveau fichier indexé, puis modifié de nouveau ; pour un fichier déjà commité, ce serait `MM`). Un commit maintenant contiendrait la version indexée, avec les VLAN 10 et 20 seulement.
+4. `git add vlans.md` puis `git commit -m "Ajoute la liste des VLAN"`. Vérifie avec `git status` : `nothing to commit, working tree clean`.
+5. Par exemple : « Autorise le SSH depuis le VLAN admin » et « Corrige l'adresse de la passerelle du VLAN 20 ». Chaque message dit quoi et où, sans ouvrir le diff.
+"""
+
+    codeblock "bash" {
+      title: "Un cycle complet modifier, vérifier, indexer, commiter"
+      code: """
+echo "# Notes réseau" > README.md
+git status -s                       # ?? README.md
+git add README.md
+git status -s                       # A  README.md
+git commit -m "Ajoute le README"
+echo "Passerelle : 192.168.10.254" >> README.md
+git status -s                       #  M README.md
+git commit -am "Indique la passerelle du VLAN 10"
+git status                          # nothing to commit, working tree clean
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Que signifie ?? devant un fichier dans git status -s ?" {
+        - "le fichier est en conflit"
+        + "le fichier n'est pas suivi par Git"
+        - "le fichier a été supprimé"
+        - "le fichier est ignoré par .gitignore"
+        explanation: "?? désigne un fichier non suivi (untracked) : Git le voit mais ne l'a jamais enregistré. Un fichier ignoré n'apparaît pas du tout. Un conflit s'affiche UU."
+      }
+      question "Dans git status -s, que signifie « M » en deuxième colonne avec un espace en première ( M) ?" {
+        - "modifié et indexé"
+        + "modifié dans le répertoire de travail mais pas encore indexé"
+        - "fusionné avec succès"
+        - "déplacé dans un autre dossier"
+        explanation: "La première colonne décrit l'index, la seconde le répertoire de travail. Un M en seconde colonne indique une modification non indexée ; il faut git add pour l'inclure au prochain commit. M en première colonne signifierait indexé."
+      }
+      question "Tu lances git commit -am « Ajoute le script ». Le fichier nouveau sauvegarde.sh, jamais ajouté, est-il dans le commit ?" {
+        - "oui, -a ajoute tous les fichiers du dossier"
+        + "non, -a n'indexe que les fichiers déjà suivis"
+        - "oui, mais seulement s'il est exécutable"
+        - "non, et Git annule tout le commit"
+        explanation: "L'option -a indexe automatiquement les fichiers suivis modifiés ou supprimés, jamais les fichiers nouveaux. Il faut d'abord git add sauvegarde.sh. Le commit des autres fichiers se fait quand même."
+      }
+      question "Tu fais git add config.txt, puis tu modifies encore config.txt. Que contient le prochain commit si tu ne refais pas git add ?" {
+        + "la version de config.txt au moment du git add"
+        - "la dernière version de config.txt"
+        - "aucune version de config.txt"
+        - "les deux versions, l'une après l'autre"
+        explanation: "git add copie le contenu dans l'index à l'instant où il est lancé. La modification suivante reste dans le répertoire de travail (état MM ou AM). Il faut refaire git add pour l'inclure."
+      }
+      question "Quelle commande te laisse choisir bloc par bloc les modifications à indexer dans un fichier ?" {
+        - "git add -A"
+        - "git commit -a"
+        + "git add -p"
+        - "git status -s"
+        explanation: "git add -p (patch) présente chaque bloc modifié et demande s'il faut l'ajouter. -A ajoute tout, commit -a indexe tout ce qui est suivi, status -s ne fait qu'afficher."
+      }
+      question "Quel message de commit est le plus utile ?" {
+        - "update"
+        - "modifs du 12 mars"
+        + "Corrige le masque du VLAN 20 (/25 au lieu de /24)"
+        - "j'ai changé des trucs dans le fichier réseau"
+        explanation: "Un bon message dit ce que fait le commit, de façon précise et courte. La date est déjà dans le commit ; update et modifs ne disent rien du contenu."
+      }
+      question "Quelle forme de message la documentation de Git conseille-t-elle ?" {
+        - "un seul paragraphe très long sans retour à la ligne"
+        + "une ligne de résumé de moins de 50 caractères, une ligne vide, puis un texte explicatif"
+        - "la liste de tous les fichiers modifiés"
+        - "le nom de l'auteur suivi de la date"
+        explanation: "Le résumé court apparaît dans git log --oneline et dans les interfaces web ; la ligne vide le sépare du corps qui explique pourquoi. Les fichiers, l'auteur et la date sont déjà enregistrés par Git."
+      }
+      question "Quelle commande retire un fichier du suivi de Git sans le supprimer du disque ?" {
+        - "git rm fichier"
+        + "git rm --cached fichier"
+        - "git restore fichier"
+        - "git reset --hard fichier"
+        explanation: "git rm --cached retire le fichier de l'index (il ne sera plus suivi) mais le laisse dans ton dossier. git rm sans option supprime aussi le fichier du disque."
+      }
+      question "Tu as corrigé un bug et reformaté tout un fichier en même temps. Que conseille la règle « un commit = un changement logique » ?" {
+        - "un seul commit, pour ne pas encombrer l'historique"
+        + "deux commits séparés, par exemple avec git add -p"
+        - "ne pas commiter le reformatage"
+        - "commiter le reformatage sur une autre machine"
+        explanation: "Séparer les deux permet de relire la correction sans la noyer dans le reformatage, et de l'annuler seule si besoin. git add -p aide à répartir les blocs entre deux commits."
+      }
+      question "Dans la convention Conventional Commits, que signifie le préfixe fix: ?" {
+        - "une nouvelle fonctionnalité"
+        + "une correction de bug"
+        - "une modification de la documentation"
+        - "un commit temporaire à supprimer"
+        explanation: "fix: annonce une correction, feat: une fonctionnalité, docs: la documentation. Cette convention permet de générer des notes de version automatiquement ; on la suit quand le projet l'a adoptée."
+      }
+      question "Après git commit, git status affiche « nothing to commit, working tree clean ». Que cela signifie-t-il ?" {
+        - "le dépôt est vide"
+        - "le commit a échoué"
+        + "aucune différence entre le répertoire de travail, l'index et le dernier commit"
+        - "les fichiers ont été envoyés sur le serveur"
+        explanation: "Working tree clean signifie que tout est enregistré dans le dernier commit. Cela ne dit rien du serveur : rien n'est envoyé tant que tu n'as pas fait git push."
+      }
+    }
+  }
+
+  module "git-historique" {
+    title: "Chapitre 3 : lire l'historique avec log, diff et show"
+    duration: "30min"
+    content: """
+### git log
+`git log` affiche les commits du plus récent au plus ancien : identifiant, auteur, date, message. Quelques variantes utiles :
+
+| Commande | Ce qu'elle montre |
+|---|---|
+| `git log --oneline` | un commit par ligne : identifiant court et résumé |
+| `git log --oneline --graph --all` | toutes les branches sous forme de graphe |
+| `git log -n 3` | les 3 derniers commits seulement |
+| `git log -p vlans.md` | les commits qui ont touché ce fichier, avec leurs modifications |
+| `git log --author="Camille"` | les commits d'une personne |
+| `git log --since="2 weeks ago"` | les commits des deux dernières semaines |
+| `git log --grep="DHCP"` | les commits dont le message contient DHCP |
+
+Exemple :
+```text
+$ git log --oneline
+e680733 (HEAD -> main) Complete le README
+880cf20 Ajoute le README
+```
+
+`HEAD` désigne l'endroit où tu te trouves : en général le dernier commit de la branche courante. `HEAD -> main` signifie « je suis sur la branche main ».
+
+### Désigner un commit
+• par son identifiant, complet ou abrégé : `880cf20` ;
+• par rapport à HEAD : `HEAD~1` est le commit précédent, `HEAD~3` trois commits avant ;
+• par un nom de branche : `main`, ou une étiquette (tag) : `v1.0`.
+
+### git diff : ce qui a changé
+| Commande | Compare |
+|---|---|
+| `git diff` | répertoire de travail et index : ce qui n'est **pas encore** indexé |
+| `git diff --staged` | index et dernier commit : ce qui **partira** dans le prochain commit (`--cached` est synonyme) |
+| `git diff HEAD~2 HEAD` | deux commits |
+| `git diff main feature/menu` | les pointes de deux branches |
+| `git diff --stat` | seulement le nombre de lignes changées par fichier |
+
+Lecture d'une sortie :
+```text
+diff --git a/README.md b/README.md
+index b60e1ad..0e913d1 100644
+--- a/README.md
++++ b/README.md
+@@ -1 +1,2 @@
+ # Projet
++ligne 2
+```
+`---` est l'ancienne version, `+++` la nouvelle. La ligne `@@ -1 +1,2 @@` dit que le bloc commence ligne 1 et fait 1 ligne avant, 2 lignes après. Les lignes qui commencent par `+` sont ajoutées, par `-` supprimées, par un espace inchangées (contexte).
+
+Réflexe : lance `git diff --staged` juste avant chaque commit. C'est le meilleur moyen de repérer un mot de passe, un fichier de débogage ou une modification oubliée.
+
+### git show et git blame
+• `git show 880cf20` : le message et le diff complet d'un commit ;
+• `git show HEAD~1:vlans.md` : le contenu du fichier tel qu'il était dans ce commit ;
+• `git blame vlans.md` : pour chaque ligne, le commit et l'auteur qui l'ont modifiée en dernier. Le nom est trompeur : sers-t'en pour comprendre une ligne, pas pour accuser quelqu'un.
+
+### Les étiquettes (tags)
+Une étiquette nomme un commit important, par exemple une version livrée :
+```bash
+git tag -a v1.0 -m "Version présentée à l'épreuve"
+git tag
+git show v1.0
+```
+`-a` crée une étiquette annotée (auteur, date, message), recommandée pour les versions.
+
+### À toi de jouer
+Dans `notes-reseau`, fais au moins trois commits (ajout du VLAN 40, correction d'une faute, ajout d'une section « Passerelles »). Puis :
+1. Affiche l'historique sur une ligne par commit.
+2. Affiche le contenu de l'avant-dernier commit.
+3. Modifie `vlans.md` sans l'indexer, puis montre la différence. Indexe-la et montre ce qui partira dans le commit.
+4. Retrouve le commit qui a introduit la ligne `VLAN 40`.
+5. Affiche le contenu de `vlans.md` tel qu'il était deux commits plus tôt, sans rien modifier.
+
+### Correction
+1. `git log --oneline`.
+2. `git show HEAD~1`.
+3. `git diff` montre la modification ; après `git add vlans.md`, `git diff` n'affiche plus rien et `git diff --staged` la montre.
+4. `git log -p vlans.md` puis chercher `+VLAN 40` ; plus direct : `git log -S "VLAN 40" --oneline` (l'option `-S` liste les commits qui ont ajouté ou retiré ce texte) ; ou `git blame vlans.md` qui indique le commit de la ligne.
+5. `git show HEAD~2:vlans.md`. Cette commande affiche seulement le contenu : le fichier sur le disque ne change pas.
+"""
+
+    codeblock "bash" {
+      title: "Explorer l'historique"
+      code: """
+git log --oneline --graph --all
+git log -n 3 --author="Camille"
+git log -S "VLAN 40" --oneline
+git diff                 # pas encore indexé
+git diff --staged        # ce qui partira dans le commit
+git show HEAD~1
+git show HEAD~2:vlans.md
+git blame vlans.md
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelle commande affiche un commit par ligne, avec son identifiant court et son résumé ?" {
+        - "git status -s"
+        + "git log --oneline"
+        - "git show --short"
+        - "git diff --stat"
+        explanation: "git log --oneline condense chaque commit sur une ligne. git status décrit les fichiers, git diff --stat les lignes changées, git show --short n'existe pas sous cette forme."
+      }
+      question "Que montre git diff sans argument ?" {
+        + "les modifications du répertoire de travail qui ne sont pas encore indexées"
+        - "les modifications déjà indexées"
+        - "la différence entre les deux derniers commits"
+        - "la différence avec le serveur"
+        explanation: "git diff compare le répertoire de travail à l'index. Une modification déjà ajoutée avec git add n'y apparaît plus : il faut git diff --staged pour la voir."
+      }
+      question "Quelle commande montre ce qui partira dans le prochain commit ?" {
+        - "git diff HEAD~1"
+        - "git log -p"
+        + "git diff --staged"
+        - "git status --verbose-only"
+        explanation: "git diff --staged (synonyme --cached) compare l'index au dernier commit. C'est la vérification à faire avant chaque commit."
+      }
+      question "Dans une sortie de git diff, que signifie une ligne qui commence par + ?" {
+        - "une ligne déplacée"
+        + "une ligne ajoutée dans la nouvelle version"
+        - "une ligne en conflit"
+        - "une ligne commentée"
+        explanation: "+ marque une ligne ajoutée, - une ligne supprimée, un espace une ligne de contexte inchangée. Une ligne modifiée apparaît comme une suppression suivie d'un ajout."
+      }
+      question "Que désigne HEAD~2 ?" {
+        - "la deuxième branche du dépôt"
+        - "le deuxième commit de l'historique"
+        + "le commit situé deux commits avant HEAD"
+        - "les deux derniers commits ensemble"
+        explanation: "~n remonte de n commits à partir de la référence. HEAD~1 est le parent de HEAD, HEAD~2 son grand-parent. Le premier commit de l'historique n'a pas de nom de ce type."
+      }
+      question "La sortie de git log --oneline commence par « e680733 (HEAD -> main) ». Qu’en déduis-tu ?" {
+        - "le commit e680733 est sur le serveur"
+        + "tu es sur la branche main et son dernier commit est e680733"
+        - "le commit e680733 a créé la branche main"
+        - "HEAD et main sont en conflit"
+        explanation: "HEAD -> main indique que HEAD suit la branche main, qui pointe vers e680733. La présence sur le serveur se verrait avec origin/main dans la décoration."
+      }
+      question "Quelle commande affiche le contenu de pare-feu.conf tel qu’il était dans le commit 3f2a1b9, sans modifier le fichier ?" {
+        - "git restore 3f2a1b9 pare-feu.conf"
+        + "git show 3f2a1b9:pare-feu.conf"
+        - "git log 3f2a1b9 pare-feu.conf"
+        - "git diff pare-feu.conf"
+        explanation: "La syntaxe commit:chemin de git show affiche le fichier tel qu'il était. git restore remplacerait le fichier sur le disque, git log afficherait des commits."
+      }
+      question "À quoi sert git blame ?" {
+        - "à signaler un commit fautif à GitHub"
+        + "à indiquer, ligne par ligne, le dernier commit et l'auteur qui l'ont modifiée"
+        - "à annuler le dernier commit d'une personne"
+        - "à comparer deux branches"
+        explanation: "git blame annote chaque ligne avec le commit qui l'a modifiée en dernier, ce qui permet de lire le message expliquant pourquoi. Il ne modifie rien."
+      }
+      question "Comment retrouver les commits qui ont ajouté ou retiré le texte « 192.168.30.1 » ?" {
+        - "git grep 192.168.30.1"
+        - "git log --author=192.168.30.1"
+        + "git log -S « 192.168.30.1 »"
+        - "git diff 192.168.30.1"
+        explanation: "git log -S cherche les commits qui changent le nombre d'occurrences de ce texte. git grep cherche dans les fichiers actuels seulement, --author filtre sur l'auteur."
+      }
+      question "Pourquoi créer une étiquette annotée avec git tag -a v1.0 -m « … » ?" {
+        - "pour créer une nouvelle branche v1.0"
+        + "pour nommer durablement un commit, avec un auteur, une date et un message"
+        - "pour publier automatiquement une release sur GitHub"
+        - "pour protéger le commit contre toute modification du dépôt"
+        explanation: "Une étiquette annotée est un objet qui nomme un commit et enregistre qui l'a créée, quand et pourquoi. Ce n'est pas une branche : elle ne bouge pas. Elle n'est envoyée au serveur que si tu la pousses."
+      }
+      question "Que fait git diff --stat ?" {
+        - "il compte les commits de chaque auteur"
+        + "il résume, fichier par fichier, le nombre de lignes ajoutées et supprimées"
+        - "il affiche l'état des fichiers comme git status"
+        - "il calcule l'espace disque du dépôt"
+        explanation: "--stat remplace le détail ligne par ligne par un résumé par fichier, pratique pour voir l'ampleur d'un changement avant d'entrer dans le détail."
+      }
+    }
+  }
+
+  module "git-annuler" {
+    title: "Chapitre 4 : annuler une erreur sans perdre de travail"
+    duration: "40min"
+    content: """
+### Choisir la bonne commande
+Annuler avec Git dépend de **où se trouve l'erreur** et de **si elle a déjà été partagée** (poussée sur un serveur). Retiens ce tableau :
+
+| Situation | Commande | Risque |
+|---|---|---|
+| Modification non indexée à jeter | `git restore fichier` | la modification est perdue définitivement |
+| Fichier indexé par erreur | `git restore --staged fichier` | aucun : le fichier garde sa modification |
+| Dernier commit mal fait, **pas encore poussé** | `git commit --amend` | réécrit le dernier commit |
+| Commit déjà poussé à annuler | `git revert <commit>` | aucun : ajoute un commit inverse |
+| Revenir en arrière sur des commits **non poussés** | `git reset` | dépend de l'option, voir plus bas |
+| Mettre de côté un travail en cours | `git stash` | faible |
+
+La règle d'or : **ne réécris jamais un historique déjà poussé et partagé**. Les autres ont déjà récupéré ces commits ; si tu les remplaces, leurs dépôts ne correspondent plus au tien.
+
+### git restore
+```bash
+git restore vlans.md             # remet le fichier comme dans l'index (ou le dernier commit)
+git restore --staged vlans.md    # retire le fichier de l'index, la modification reste sur le disque
+git restore --source=HEAD~2 vlans.md   # remet le fichier tel qu'il était deux commits avant
+```
+**Attention :** `git restore fichier` écrase tes modifications non commitées. Git ne les a jamais enregistrées : aucune commande ne pourra les récupérer. Vérifie avec `git diff fichier` avant.
+
+Les anciennes commandes `git checkout -- fichier` et `git reset HEAD fichier` font la même chose ; tu les verras dans des tutoriels plus anciens.
+
+### git commit --amend
+Tu viens de commiter avec une faute dans le message, ou en oubliant un fichier :
+```bash
+git add oubli.txt
+git commit --amend -m "Ajoute la liste des VLAN et le plan d'adressage"
+```
+Le dernier commit est **remplacé** par un nouveau (son identifiant change). Si ce commit a déjà été poussé, ne le fais pas.
+
+### git revert : annuler un commit publié
+`git revert e680733` crée un **nouveau commit** qui applique l'inverse de `e680733`. L'historique garde la trace de l'erreur et de sa correction ; personne n'est gêné. C'est la méthode à utiliser sur une branche partagée.
+```text
+$ git revert --no-edit HEAD
+[main eb9af21] Revert "B"
+```
+(`--no-edit` garde le message proposé par Git, « Revert … ».)
+
+### git reset : déplacer la branche (avec prudence)
+`git reset <commit>` déplace la branche courante vers un commit plus ancien. Les commits qui suivaient ne sont plus sur la branche. Trois modes :
+
+| Option | Branche | Index | Répertoire de travail |
+|---|---|---|---|
+| `--soft` | reculée | gardé | gardé |
+| `--mixed` (défaut) | reculée | remis comme le commit | gardé |
+| `--hard` | reculée | remis | **remis : modifications non commitées perdues** |
+
+Exemple courant et sans danger : défaire le dernier commit en gardant tout son contenu pour le refaire autrement :
+```bash
+git reset --soft HEAD~1
+```
+
+**`git reset --hard` est la commande la plus dangereuse de ce cours.** Elle efface sans confirmation toutes les modifications non commitées. Avant de la lancer, fais `git status` et `git stash` si tu as un doute. Et jamais de `reset` sur des commits déjà poussés.
+
+### Le filet de sécurité : git reflog
+Git note dans le **reflog** chaque déplacement de HEAD (commit, reset, changement de branche, fusion). Un commit « perdu » après un `reset` maladroit y figure encore :
+```text
+$ git reflog
+091d8b4 HEAD@{0}: reset: moving to HEAD~1
+947dd05 HEAD@{1}: commit: deux
+```
+Pour revenir : `git reset --hard 947dd05` (ou `git branch sauvetage 947dd05` pour le récupérer sur une nouvelle branche, sans rien écraser). Par défaut, Git garde ces entrées 90 jours (30 jours pour les commits qui ne sont plus atteignables). Le reflog est **local** : il n'existe que sur ta machine, et il ne contient jamais ce qui n'a pas été commité.
+
+### git stash : mettre de côté
+Tu es au milieu d'une modification et tu dois corriger autre chose d'urgent :
+```bash
+git stash            # range les modifications suivies, le répertoire redevient propre
+git stash list       # stash@{0}: WIP on main: …
+git stash pop        # réapplique et retire de la pile
+```
+`git stash -u` inclut aussi les fichiers non suivis.
+
+### À toi de jouer
+Dans un dépôt de test (copie `notes-reseau` dans `essai-annuler` avec `cp -r`) :
+1. Modifie `vlans.md` n'importe comment, puis jette cette modification.
+2. Indexe `README.md` modifié, puis retire-le de l'index sans perdre la modification.
+3. Commite avec le message « Ajout VLNA 50 » : corrige la faute de frappe.
+4. Fais un commit « Supprime la passerelle » et pousse-le en imaginant qu'il est partagé : annule-le proprement.
+5. Fais deux commits de test, puis `git reset --hard HEAD~2`. Récupère-les.
+
+### Correction
+1. `git diff vlans.md` pour vérifier, puis `git restore vlans.md`. `git status` : `working tree clean`.
+2. `git restore --staged README.md` ; `git status -s` passe de `M ` à ` M`.
+3. Si le commit n'est pas poussé : `git commit --amend -m "Ajoute le VLAN 50"`. `git log --oneline` montre un identifiant différent pour ce commit.
+4. `git revert --no-edit HEAD` : un commit `Revert "Supprime la passerelle"` apparaît, la passerelle revient dans le fichier, l'historique est conservé.
+5. `git reflog` montre `HEAD@{1}` avec le dernier commit de test ; `git reset --hard HEAD@{1}` (ou l'identifiant affiché) remet la branche sur ce commit. Les deux commits réapparaissent dans `git log --oneline`.
+"""
+
+    codeblock "bash" {
+      title: "Les annulations courantes"
+      code: """
+git restore --staged secret.txt     # retirer de l'index
+git restore brouillon.md            # jeter une modification (définitif)
+git commit --amend                  # refaire le dernier commit (non poussé)
+git revert --no-edit HEAD           # annuler un commit publié
+git reset --soft HEAD~1             # défaire le dernier commit, garder son contenu
+git reflog | head -5                # retrouver un commit "perdu"
+git stash -u && git stash list && git stash pop
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Tu as indexé mdp.txt par erreur, sans commiter. Quelle commande le retire de l’index sans toucher au fichier ?" {
+        - "git restore mdp.txt"
+        + "git restore --staged mdp.txt"
+        - "git reset --hard"
+        - "git revert mdp.txt"
+        explanation: "git restore --staged retire le fichier de l'index et garde son contenu. git restore sans option écraserait les modifications, reset --hard aussi pour tous les fichiers, et revert travaille sur des commits."
+      }
+      question "Quelle commande faut-il utiliser pour annuler un commit déjà poussé sur une branche partagée ?" {
+        - "git reset --hard HEAD~1 puis git push --force"
+        - "git commit --amend"
+        + "git revert <commit>"
+        - "git restore --source=HEAD~1 ."
+        explanation: "git revert ajoute un commit qui fait l'inverse, sans réécrire l'historique que les autres ont déjà. reset puis push --force supprime des commits chez les autres ; --amend réécrit aussi l'historique."
+      }
+      question "Que fait git reset --hard HEAD~1 ?" {
+        - "il crée un commit qui annule le dernier commit"
+        + "il recule la branche d'un commit et remet index et répertoire de travail dans cet état, en effaçant le travail non commité"
+        - "il recule la branche d'un commit mais garde toutes les modifications"
+        - "il supprime le dépôt distant"
+        explanation: "--hard recule la branche et écrase l'index et les fichiers. Le commit retiré reste récupérable un temps par git reflog, mais les modifications jamais commitées sont perdues. Garder les modifications, c'est --soft ou --mixed."
+      }
+      question "Tu veux défaire ton dernier commit (non poussé) tout en gardant ses modifications indexées pour le refaire. Quelle commande ?" {
+        + "git reset --soft HEAD~1"
+        - "git reset --hard HEAD~1"
+        - "git revert HEAD"
+        - "git stash pop"
+        explanation: "--soft recule la branche sans toucher à l'index ni aux fichiers : le contenu du commit est de nouveau prêt à commiter. revert ajouterait un commit inverse, --hard perdrait le contenu."
+      }
+      question "Après un git reset --hard maladroit, quelle commande t’aide à retrouver l’identifiant du commit disparu ?" {
+        - "git log --all"
+        + "git reflog"
+        - "git status"
+        - "git stash list"
+        explanation: "Le reflog enregistre chaque position de HEAD, y compris avant le reset. git log ne montre que les commits encore atteignables depuis une branche, ce qui n'est plus le cas du commit retiré."
+      }
+      question "Tu as modifié routeur.conf sans jamais l’indexer ni le commiter, puis lancé git restore routeur.conf. Peux-tu récupérer ta modification avec Git ?" {
+        - "oui, avec git reflog"
+        - "oui, avec git stash pop"
+        + "non, Git ne l'avait jamais enregistrée"
+        - "oui, avec git revert"
+        explanation: "Le reflog et le stash ne contiennent que ce qui a été commité ou mis de côté. Une modification jamais indexée ni commitée n'existe que sur le disque ; git restore l'a écrasée. D'où le réflexe : git diff avant git restore."
+      }
+      question "Ton dernier commit, pas encore poussé, a oublié le fichier plan.md. Quelle est la méthode la plus simple ?" {
+        - "git revert HEAD puis refaire le commit"
+        + "git add plan.md puis git commit --amend"
+        - "git reset --hard HEAD puis git add plan.md"
+        - "créer une nouvelle branche"
+        explanation: "--amend remplace le dernier commit par un nouveau qui contient en plus l'index actuel. Il ne faut l'utiliser que si le commit n'a pas été poussé, car son identifiant change."
+      }
+      question "Pourquoi ne faut-il pas utiliser git commit --amend sur un commit déjà poussé et récupéré par d’autres ?" {
+        - "parce que --amend supprime le commit du serveur"
+        + "parce que le commit est remplacé par un autre identifiant et l'historique des autres ne correspond plus"
+        - "parce que --amend ne fonctionne qu'en local sans réseau"
+        - "parce que le message ne peut plus être modifié après un push"
+        explanation: "--amend crée un nouveau commit. Pour le publier, il faudrait forcer le push, et les autres se retrouveraient avec l'ancien commit qui n'existe plus sur le serveur. Sur un historique partagé, on préfère revert ou un nouveau commit."
+      }
+      question "Que fait git stash ?" {
+        - "il supprime les fichiers non suivis"
+        + "il met de côté les modifications en cours et rend le répertoire de travail propre"
+        - "il crée un commit sur une branche cachée sur le serveur"
+        - "il annule le dernier commit"
+        explanation: "git stash range les modifications des fichiers suivis dans une pile locale ; git stash pop les réapplique. Les fichiers non suivis ne sont inclus qu'avec -u. Rien n'est envoyé au serveur."
+      }
+      question "Quel mode utilise git reset quand on ne précise aucune option ?" {
+        - "--soft"
+        + "--mixed"
+        - "--hard"
+        - "--keep"
+        explanation: "Le mode par défaut est --mixed : la branche recule, l'index est remis comme le commit cible, mais les fichiers sur le disque gardent leurs modifications. Il ne détruit donc rien dans le répertoire de travail."
+      }
+      question "Le reflog est-il partagé avec les autres membres du projet quand tu fais git push ?" {
+        - "oui, il est envoyé avec chaque push"
+        - "oui, mais seulement sur GitHub"
+        + "non, il est local à ta copie du dépôt"
+        - "non, car il n'existe que sur le serveur"
+        explanation: "Le reflog décrit les déplacements de HEAD dans ton dépôt à toi. Il n'est jamais poussé. Sur une autre machine, il sera différent."
+      }
+      question "Quelle commande remet le fichier pare-feu.sh tel qu’il était trois commits plus tôt, sans changer l’historique ?" {
+        - "git reset --hard HEAD~3"
+        + "git restore --source=HEAD~3 pare-feu.sh"
+        - "git revert HEAD~3"
+        - "git show HEAD~3"
+        explanation: "git restore --source remplace le fichier dans le répertoire de travail par sa version dans le commit indiqué ; il te reste à le commiter. reset --hard reculerait toute la branche, show ne fait qu'afficher."
+      }
+    }
+  }
+
+  module "git-branches" {
+    title: "Chapitre 5 : travailler avec des branches et les fusionner"
+    duration: "35min"
+    content: """
+### Pourquoi des branches
+Tu dois ajouter une page « Inscriptions » au site du club, mais le site actuel doit rester utilisable et quelqu'un doit pouvoir corriger une faute urgente pendant ce temps. Une **branche** te donne une ligne de travail séparée : tu commites tranquillement dedans, et tu ne rapportes le travail sur `main` que lorsqu'il est prêt.
+
+Techniquement, une branche est une simple **étiquette mobile** qui pointe vers un commit. Créer une branche ne copie aucun fichier : c'est instantané. `HEAD` indique la branche sur laquelle tu te trouves ; à chaque commit, cette branche avance.
+
+### Les commandes
+| Action | Commande |
+|---|---|
+| lister les branches locales (`*` = la branche courante) | `git branch` |
+| créer une branche et s'y placer | `git switch -c feature/inscriptions` |
+| changer de branche | `git switch main` |
+| revenir à la branche précédente | `git switch -` |
+| renommer la branche courante | `git branch -m nouveau-nom` |
+| supprimer une branche fusionnée | `git branch -d feature/inscriptions` |
+| supprimer une branche non fusionnée (perte possible) | `git branch -D essai` |
+
+`git checkout -b nom` et `git checkout nom` sont les anciennes formes de `git switch -c` et `git switch`. Elles fonctionnent toujours.
+
+Avant de changer de branche, ton répertoire de travail doit être propre (tout commité ou mis de côté avec `git stash`). Sinon Git refuse le changement si tes modifications entrent en collision avec les fichiers de l'autre branche.
+
+Nomme tes branches selon leur but : `feature/inscriptions`, `fix/passerelle-vlan20`, `docs/procedure-sauvegarde`. Évite `test`, `toto` ou `ma-branche`.
+
+### Fusionner : git merge
+On se place sur la branche qui **reçoit** le travail, puis on fusionne l'autre :
+```bash
+git switch main
+git merge feature/inscriptions
+```
+
+Deux cas :
+
+**Avance rapide (fast-forward).** Si `main` n'a pas bougé depuis la création de la branche, Git avance simplement l'étiquette `main` jusqu'au dernier commit de la branche. Aucun nouveau commit :
+```text
+Updating e680733..f47992b
+Fast-forward
+ menu.txt | 1 +
+```
+
+**Fusion à trois points (three-way merge).** Si les deux branches ont avancé chacune de leur côté, Git compare l'ancêtre commun et les deux pointes, puis crée un **commit de fusion** (merge commit) qui a deux parents :
+```text
+* 4c1d2e0 (HEAD -> main) Merge branch 'feature/inscriptions'
+|\
+| * 9ab33f1 Ajoute le formulaire d'inscription
+* | 51e0c7a Corrige une faute sur l'accueil
+|/
+* e680733 Complete le README
+```
+
+`git merge --no-ff feature/inscriptions` force la création d'un commit de fusion même quand l'avance rapide est possible. Certaines équipes le préfèrent pour garder la trace de chaque branche dans l'historique.
+
+### Et git rebase ?
+`git rebase main`, lancé depuis une branche, rejoue ses commits au-dessus de la pointe actuelle de `main`. L'historique devient linéaire, mais les commits rejoués sont **nouveaux** (identifiants différents). Même règle d'or qu'au chapitre 4 : on ne rebase pas des commits déjà poussés et utilisés par d'autres. Au début, contente-toi de `merge`.
+
+### Une organisation simple
+Pour un projet de classe ou une petite équipe :
+• `main` contient toujours une version qui fonctionne ;
+• chaque tâche a sa branche courte (quelques jours au plus) ;
+• on fusionne dans `main` après vérification (sur GitHub ou GitLab, par une pull request : chapitre 8) ;
+• on supprime la branche après fusion.
+
+### À toi de jouer
+Dans `notes-reseau` :
+1. Crée la branche `feature/vlan-invites` et ajoutes-y un fichier `invites.md` en un commit.
+2. Reviens sur `main` : le fichier `invites.md` est-il présent ? Explique.
+3. Fusionne la branche dans `main`. Quel type de fusion obtiens-tu ? Supprime la branche.
+4. Crée `fix/readme` et `feature/dns`. Fais un commit dans chacune (fichiers différents). Fusionne les deux dans `main` et affiche le graphe. Combien de commits de fusion vois-tu ?
+
+### Correction
+1. `git switch -c feature/vlan-invites`, création du fichier, `git add invites.md`, `git commit -m "Ajoute le VLAN invités"`.
+2. Après `git switch main`, `invites.md` a disparu du dossier : Git met le répertoire de travail dans l'état du dernier commit de `main`, où le fichier n'existe pas encore. Il n'est pas perdu, il est dans la branche.
+3. `git merge feature/vlan-invites` affiche `Fast-forward`, car `main` n'avait pas bougé. Puis `git branch -d feature/vlan-invites` affiche `Deleted branch feature/vlan-invites`.
+4. La première fusion (`git merge fix/readme`) est une avance rapide. La seconde (`git merge feature/dns`) ne peut plus l'être, car `main` a avancé : Git ouvre l'éditeur pour le message du commit de fusion (accepte-le). `git log --oneline --graph --all` montre un seul commit de fusion, avec deux parents.
+"""
+
+    codeblock "bash" {
+      title: "Une branche de sa création à sa suppression"
+      code: """
+git switch -c feature/inscriptions
+echo "<h1>Inscriptions</h1>" > inscriptions.html
+git add inscriptions.html
+git commit -m "Ajoute la page des inscriptions"
+git switch main
+git merge feature/inscriptions        # Fast-forward si main n'a pas bougé
+git branch -d feature/inscriptions
+git log --oneline --graph --all
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Qu’est-ce qu’une branche Git, techniquement ?" {
+        - "une copie complète des fichiers du projet dans un autre dossier"
+        + "une étiquette mobile qui pointe vers un commit"
+        - "un dépôt séparé sur le serveur"
+        - "une liste de fichiers à commiter"
+        explanation: "Une branche n'est qu'un pointeur vers un commit, qui avance à chaque nouveau commit sur cette branche. C'est pourquoi en créer une est instantané et ne consomme presque pas de place."
+      }
+      question "Quelle commande crée la branche fix/dns et s’y place immédiatement ?" {
+        - "git branch fix/dns"
+        + "git switch -c fix/dns"
+        - "git merge fix/dns"
+        - "git switch fix/dns --new-only"
+        explanation: "git switch -c crée et bascule. git branch fix/dns crée la branche mais te laisse sur la branche courante. L'ancienne forme équivalente est git checkout -b fix/dns."
+      }
+      question "Tu veux fusionner feature/menu dans main. Sur quelle branche dois-tu être ?" {
+        + "sur main, la branche qui reçoit le travail"
+        - "sur feature/menu, la branche à fusionner"
+        - "sur n'importe quelle branche"
+        - "sur une troisième branche temporaire"
+        explanation: "git merge X intègre X dans la branche courante. On fait donc git switch main, puis git merge feature/menu."
+      }
+      question "Quand une fusion se fait-elle en avance rapide (fast-forward) ?" {
+        - "quand les deux branches ont des commits différents"
+        + "quand la branche qui reçoit n'a pas avancé depuis la création de l'autre branche"
+        - "quand on ajoute l'option --no-ff"
+        - "quand il y a un conflit"
+        explanation: "Si main est un ancêtre direct de la branche, Git déplace simplement main vers la pointe de la branche, sans créer de commit. --no-ff fait justement l'inverse : il force un commit de fusion."
+      }
+      question "Combien de parents a un commit de fusion ordinaire ?" {
+        - "aucun"
+        - "un"
+        + "deux"
+        - "autant que de fichiers modifiés"
+        explanation: "Le commit de fusion relie la pointe de la branche courante et celle de la branche fusionnée : il a deux parents. C'est ce que le graphe de git log --graph dessine en losange."
+      }
+      question "git branch -d essai répond que la branche n’est pas entièrement fusionnée. Que se passe-t-il si tu utilises git branch -D essai ?" {
+        - "Git fusionne d'abord la branche puis la supprime"
+        + "la branche est supprimée et ses commits non fusionnés ne sont plus sur aucune branche"
+        - "la branche est supprimée sur le serveur aussi"
+        - "Git crée une sauvegarde automatique sur main"
+        explanation: "-D force la suppression. Les commits propres à la branche ne sont plus atteignables (récupérables un temps par le reflog). -d protège justement contre cette perte. La branche distante n'est pas touchée."
+      }
+      question "Après git switch main, le fichier créé dans la branche feature/x a disparu du dossier. Pourquoi ?" {
+        - "le changement de branche a supprimé le commit"
+        + "le répertoire de travail reflète maintenant le dernier commit de main, où ce fichier n'existe pas"
+        - "Git a mis le fichier dans le stash"
+        - "le fichier est caché par .gitignore"
+        explanation: "Changer de branche remplace les fichiers suivis par ceux du commit visé. Le fichier existe toujours dans feature/x ; il réapparaît avec git switch feature/x."
+      }
+      question "Quel nom de branche est le plus clair pour corriger la passerelle du VLAN 20 ?" {
+        - "test2"
+        - "ma-branche"
+        + "fix/passerelle-vlan20"
+        - "main-copie"
+        explanation: "Un nom qui indique le type (fix, feature, docs) et l'objet permet à tout le monde de savoir ce que contient la branche sans l'ouvrir."
+      }
+      question "Que fait git rebase main lancé depuis la branche feature/x ?" {
+        - "il fusionne main dans feature/x avec un commit de fusion"
+        + "il rejoue les commits de feature/x au-dessus de la pointe de main, avec de nouveaux identifiants"
+        - "il renomme feature/x en main"
+        - "il supprime les commits de main"
+        explanation: "Le rebase produit un historique linéaire en recréant les commits de la branche. Comme ils changent d'identifiant, on ne rebase pas des commits déjà partagés."
+      }
+      question "Quelle commande affiche toutes les branches sous forme de graphe ?" {
+        - "git branch --graph"
+        + "git log --oneline --graph --all"
+        - "git status --all"
+        - "git show --branches"
+        explanation: "git log --graph dessine les liens entre commits, --all inclut toutes les branches, --oneline rend le tout compact. git branch liste les branches sans graphe."
+      }
+      question "Tu as des modifications non commitées et git switch main refuse de changer de branche. Quelle solution ne fait rien perdre ?" {
+        - "git reset --hard puis git switch main"
+        + "git stash, git switch main, puis plus tard git switch - et git stash pop"
+        - "supprimer le dossier .git"
+        - "git branch -D de la branche courante"
+        explanation: "git stash met les modifications de côté ; tu les réappliques en revenant sur la branche. reset --hard les détruirait."
+      }
+    }
+  }
+
+  module "git-conflits" {
+    title: "Chapitre 6 : résoudre un conflit de fusion"
+    duration: "30min"
+    content: """
+### Quand y a-t-il conflit ?
+Git fusionne seul la plupart du temps : si deux branches modifient des fichiers différents, ou des endroits différents du même fichier, il combine les deux. Il y a **conflit** quand les deux branches ont modifié **les mêmes lignes** d'un fichier (ou quand l'une modifie un fichier que l'autre supprime). Git ne peut pas deviner quelle version est la bonne : il s'arrête et te demande de choisir.
+
+Un conflit n'est pas une erreur ni une panne. C'est une question que Git te pose.
+
+### Ce que Git affiche
+```text
+$ git merge a
+Auto-merging README.md
+CONFLICT (content): Merge conflict in README.md
+Automatic merge failed; fix conflicts and then commit the result.
+```
+
+`git status` liste les fichiers en conflit sous `Unmerged paths` avec la mention `both modified`, et `git status -s` les marque `UU`. La fusion est **en cours** : tu ne peux pas changer de branche tant qu'elle n'est pas terminée ou abandonnée.
+
+### Les marqueurs de conflit
+Dans le fichier, Git a écrit les deux versions entre des marqueurs :
+```text
+<<<<<<< HEAD
+Passerelle : 192.168.20.254
+=======
+Passerelle : 192.168.20.1
+>>>>>>> fix/passerelle
+```
+• entre `<<<<<<< HEAD` et `=======` : la version de la branche courante (celle qui reçoit) ;
+• entre `=======` et `>>>>>>> fix/passerelle` : la version de la branche fusionnée.
+
+### Résoudre, étape par étape
+1. Ouvre chaque fichier en conflit.
+2. Choisis le contenu final : l'une des versions, l'autre, ou un mélange des deux. Pour cela, **réfléchis au sens** : quelle passerelle est la vraie ? Au besoin, demande à la personne qui a écrit l'autre version (`git log fix/passerelle` te dit qui).
+3. **Supprime les trois lignes de marqueurs.** Un fichier commité avec `<<<<<<<` casse un script ou une configuration.
+4. Marque le fichier comme résolu : `git add README.md`.
+5. Quand tous les fichiers sont résolus, termine la fusion : `git commit` (Git propose un message `Merge branch …` ; garde-le ou complète-le).
+
+Vérifie avant le commit : `git diff --staged` et, pour être sûr qu'il ne reste aucun marqueur, `grep -rn '<<<<<<<' .` (hors du dossier `.git`).
+
+### Abandonner
+Si tu es perdu : `git merge --abort` remet tout dans l'état d'avant la fusion. Tu peux recommencer calmement.
+
+### Outils d'aide
+• Les éditeurs comme VS Code repèrent les marqueurs et proposent des boutons « accepter la modification actuelle / entrante / les deux ».
+• `git checkout --ours fichier` ou `git checkout --theirs fichier` (pendant une fusion) remplacent tout le fichier par la version de la branche courante ou de la branche fusionnée. Pratique pour un fichier qu'on ne veut pas mélanger, par exemple un fichier binaire ; n'oublie pas `git add` ensuite.
+• `git mergetool` lance un outil graphique de fusion s'il est configuré.
+
+### Limiter les conflits
+• des branches courtes, fusionnées souvent ;
+• récupérer régulièrement le travail des autres (`git pull` sur `main`, puis fusion de `main` dans ta branche) ;
+• des commits petits et ciblés ; ne pas reformater tout un fichier en passant ;
+• se répartir le travail : deux personnes qui modifient les mêmes lignes au même moment auront un conflit, quel que soit l'outil.
+
+### À toi de jouer
+Dans un dépôt de test :
+1. Sur `main`, crée `reseau.txt` contenant trois lignes : `VLAN 10`, `Passerelle : 192.168.10.254`, `DNS : 192.168.10.10`. Commite.
+2. Crée la branche `fix/dns`, remplace la ligne DNS par `DNS : 192.168.10.11`, commite.
+3. Reviens sur `main`, remplace la même ligne par `DNS : 192.168.10.10, 192.168.10.11`, commite.
+4. Fusionne `fix/dns` dans `main`. Lis le message, puis le fichier.
+5. Résous en gardant la version de `main`, termine la fusion et affiche le graphe.
+6. Recommence un conflit et abandonne-le cette fois.
+
+### Correction
+4. Git affiche `CONFLICT (content): Merge conflict in reseau.txt`. Le fichier contient :
+```text
+VLAN 10
+Passerelle : 192.168.10.254
+<<<<<<< HEAD
+DNS : 192.168.10.10, 192.168.10.11
+=======
+DNS : 192.168.10.11
+>>>>>>> fix/dns
+```
+Les deux premières lignes, identiques des deux côtés, ne sont pas en conflit.
+5. Édite le fichier pour ne garder que `DNS : 192.168.10.10, 192.168.10.11` sans aucun marqueur, puis `git add reseau.txt` et `git commit` (message proposé : `Merge branch 'fix/dns'`). `git log --oneline --graph --all` montre le commit de fusion à deux parents. `git status` : `working tree clean`.
+6. Pendant le conflit, `git merge --abort` ; `git status` affiche de nouveau `nothing to commit, working tree clean` et le fichier est revenu à la version de `main`.
+"""
+
+    codeblock "bash" {
+      title: "Résoudre un conflit"
+      code: """
+git merge fix/dns               # CONFLICT (content): Merge conflict in reseau.txt
+git status -s                   # UU reseau.txt
+nano reseau.txt                 # choisir la bonne version, retirer les marqueurs
+grep -nE '^(<<<<<<<|=======|>>>>>>>)' reseau.txt   # ne doit rien afficher
+git add reseau.txt
+git commit                      # termine la fusion
+# en cas de doute, avant le commit : git merge --abort
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Dans quel cas une fusion provoque-t-elle un conflit ?" {
+        - "dès que les deux branches ont des commits différents"
+        + "quand les deux branches ont modifié les mêmes lignes d'un même fichier"
+        - "quand les deux branches ont des noms différents"
+        - "quand une branche contient un nouveau fichier"
+        explanation: "Git combine seul les modifications situées à des endroits différents. Le conflit apparaît quand il ne peut pas choisir entre deux versions des mêmes lignes, ou quand un fichier est modifié d'un côté et supprimé de l'autre."
+      }
+      question "Dans un fichier en conflit, que contient la partie entre <<<<<<< HEAD et ======= ?" {
+        + "la version de la branche courante, celle qui reçoit la fusion"
+        - "la version de la branche que l'on fusionne"
+        - "la version de l'ancêtre commun"
+        - "la version du serveur"
+        explanation: "HEAD désigne la branche courante. La version de la branche fusionnée se trouve entre ======= et >>>>>>> suivi du nom de cette branche."
+      }
+      question "Tu as corrigé le contenu d’un fichier en conflit. Quelle commande indique à Git qu’il est résolu ?" {
+        - "git merge --continue-file"
+        + "git add fichier"
+        - "git restore fichier"
+        - "git resolve fichier"
+        explanation: "git add place la version résolue dans l'index et retire le fichier de la liste des conflits. Ensuite, git commit termine la fusion. git resolve n'existe pas et git restore écraserait ta résolution."
+      }
+      question "Quelle commande abandonne une fusion en cours et revient à l’état d’avant ?" {
+        - "git reset --soft"
+        - "git revert HEAD"
+        + "git merge --abort"
+        - "git stash"
+        explanation: "git merge --abort annule la fusion en cours et remet la branche, l'index et les fichiers comme avant. git revert concerne des commits déjà faits."
+      }
+      question "Comment git status -s marque-t-il un fichier modifié des deux côtés et en conflit ?" {
+        - "MM"
+        - "??"
+        + "UU"
+        - "CC"
+        explanation: "UU signifie unmerged des deux côtés. MM désigne un fichier indexé puis modifié de nouveau, ?? un fichier non suivi."
+      }
+      question "Un collègue a commité un fichier de configuration qui contient encore la ligne >>>>>>> feature/x. Quelle est la conséquence probable ?" {
+        - "aucune, Git retire les marqueurs lors du push"
+        + "la configuration ou le script devient invalide, car les marqueurs font partie du fichier"
+        - "Git refuse automatiquement le commit"
+        - "le fichier est ignoré par Git"
+        explanation: "Après git add, Git considère que le contenu est celui que tu veux, marqueurs compris. Il faut les supprimer à la main et vérifier, par exemple avec grep, avant de commiter."
+      }
+      question "Pendant une fusion, que fait git checkout --theirs logo.png ?" {
+        - "il supprime logo.png"
+        - "il garde la version de la branche courante"
+        + "il remplace logo.png par la version de la branche fusionnée"
+        - "il fusionne les deux images"
+        explanation: "--theirs prend la version de la branche que l'on fusionne, --ours celle de la branche courante. C'est utile pour un fichier binaire qu'on ne peut pas mélanger ligne à ligne. Il faut ensuite git add."
+      }
+      question "Deux branches modifient des fonctions différentes, éloignées, dans le même fichier. Que fait Git à la fusion ?" {
+        - "il signale un conflit sur tout le fichier"
+        + "il combine les deux modifications sans conflit"
+        - "il garde seulement la version de la branche courante"
+        - "il refuse la fusion"
+        explanation: "Git travaille par blocs de lignes. Des modifications qui ne se chevauchent pas sont fusionnées automatiquement, même dans un seul fichier."
+      }
+      question "Quelle habitude réduit le plus le nombre de conflits dans une équipe ?" {
+        - "attendre la fin du projet pour fusionner toutes les branches"
+        + "des branches courtes et l'intégration régulière du travail des autres"
+        - "reformater tout le code à chaque commit"
+        - "travailler tous sur la branche main sans jamais faire de pull"
+        explanation: "Plus une branche vit longtemps sans récupérer main, plus les deux versions s'éloignent. Les petites branches fusionnées souvent limitent les zones modifiées en même temps."
+      }
+      question "Tu as résolu le conflit et lancé git add. Quelle commande termine la fusion ?" {
+        - "git push"
+        + "git commit"
+        - "git merge main"
+        - "git switch -"
+        explanation: "La fusion se termine par la création du commit de fusion avec git commit (ou git merge --continue, qui fait la même chose). Le push ne vient qu'après, pour publier."
+      }
+      question "Comment savoir qui a écrit la version entrante dans un conflit, pour en discuter ?" {
+        - "git status --author"
+        + "git log de la branche fusionnée, ou git log --merge pendant la fusion"
+        - "git config user.name"
+        - "git diff --staged --who"
+        explanation: "git log fix/passerelle montre les commits et leurs auteurs ; pendant une fusion, git log --merge liste les commits qui touchent les fichiers en conflit. git config user.name n'affiche que ton propre nom."
+      }
+    }
+  }
+
+  module "git-distant" {
+    title: "Chapitre 7 : dépôts distants, clés SSH, clone, push, pull et fetch"
+    duration: "40min"
+    content: """
+### Le dépôt distant
+Un **dépôt distant** (remote) est une autre copie du dépôt, en général sur un serveur (GitHub, GitLab, un serveur Gitea interne). On lui donne un nom court ; le nom habituel est **origin**.
+
+| Commande | Rôle |
+|---|---|
+| `git clone URL` | copie un dépôt distant complet ; le distant s'appelle `origin` |
+| `git remote -v` | liste les distants et leurs URL |
+| `git remote add origin URL` | relie un dépôt local existant à un distant |
+| `git fetch` | télécharge les nouveautés du distant **sans toucher** à tes branches |
+| `git pull` | `git fetch` puis intègre la branche distante suivie dans ta branche |
+| `git push` | envoie tes commits de la branche courante vers le distant |
+
+### Branches de suivi
+Après un `fetch`, Git range l'état du serveur dans des **branches de suivi à distance** (remote-tracking branches) nommées `origin/main`, `origin/feature/x`. Tu ne travailles pas dedans : elles sont une photo du serveur au dernier `fetch`. Ta branche locale `main` est configurée pour **suivre** `origin/main` (upstream). `git status` compare les deux :
+```text
+Your branch and 'origin/main' have diverged,
+and have 1 and 1 different commits each, respectively.
+```
+`git branch -vv` affiche, pour chaque branche, la branche suivie et l'avance ou le retard (`ahead 2`, `behind 1`).
+
+### Deux URL possibles
+• **HTTPS** : `https://github.com/utilisateur/depot.git`. Sur GitHub, le mot de passe du compte n'est plus accepté pour les opérations Git depuis le 13 août 2021 : il faut un **jeton d'accès personnel** (personal access token) ou un gestionnaire d'identifiants (Git Credential Manager, installé avec Git pour Windows).
+• **SSH** : `git@github.com:utilisateur/depot.git`. L'authentification se fait par une paire de clés, sans mot de passe à saisir à chaque fois.
+
+### Créer et utiliser une clé SSH
+Une clé SSH est une **paire** : une clé privée qui reste sur ta machine et ne se donne jamais, et une clé publique que tu déposes sur le serveur. GitHub recommande l'algorithme Ed25519 :
+```bash
+ssh-keygen -t ed25519 -C "camille.martin@example.org"
+```
+• Accepte l'emplacement proposé : `~/.ssh/id_ed25519` (clé privée) et `~/.ssh/id_ed25519.pub` (clé publique). Sous Windows 10/11, le client OpenSSH est fourni : la même commande fonctionne dans PowerShell, et les clés vont dans le dossier `.ssh` de ton profil utilisateur.
+• Choisis une **phrase de passe** : si la clé privée est volée (ordinateur perdu, sauvegarde mal protégée), elle reste inutilisable sans elle. L'agent SSH la retient pour la session : `eval "$(ssh-agent -s)"` puis `ssh-add ~/.ssh/id_ed25519`.
+• Affiche la clé **publique** (`cat ~/.ssh/id_ed25519.pub`) et colle-la dans les réglages de ton compte, rubrique **SSH keys** (GitHub comme GitLab).
+• Teste :
+```text
+$ ssh -T git@github.com
+Hi camille-martin! You've successfully authenticated, but GitHub does not provide shell access.
+```
+Ce message, avec un code de retour 1, est normal : GitHub n'ouvre pas de shell. Pour GitLab, c'est `ssh -T git@gitlab.com`.
+
+Si le réseau du lycée bloque le port 22, GitHub accepte SSH sur le port 443 avec l'hôte `ssh.github.com` : `ssh -T -p 443 git@ssh.github.com`.
+
+**Ne copie jamais le fichier sans extension `.pub`** dans un formulaire, un courriel ou un dépôt : c'est la clé privée.
+
+### Publier un dépôt local
+Tu as un dépôt local et tu as créé sur GitHub un dépôt **vide** (sans README) :
+```bash
+git remote add origin git@github.com:camille-martin/notes-reseau.git
+git push -u origin main
+```
+`-u` (`--set-upstream`) enregistre que `main` suit `origin/main` ; ensuite, un simple `git push` ou `git pull` suffit. Git confirme : `branch 'main' set up to track 'origin/main'`.
+
+### Push refusé
+Si quelqu'un a poussé avant toi, ton push est refusé :
+```text
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to '…'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally.
+```
+Git refuse d'écraser le travail des autres. Solution : récupère d'abord (`git pull`), résous un éventuel conflit, puis pousse de nouveau.
+
+### fetch ou pull ?
+• `git fetch` est **sans risque** : il met à jour `origin/main` et ne modifie ni ta branche ni tes fichiers. Tu peux ensuite regarder ce qui a changé : `git log main..origin/main` (commits présents sur le serveur et pas chez toi), `git diff main origin/main`.
+• `git pull` fait le `fetch` puis l'intégration. Si ta branche et la branche distante ont divergé, les versions récentes de Git s'arrêtent avec `fatal: Need to specify how to reconcile divergent branches.` et te demandent de choisir une fois pour toutes :
+```bash
+git config --global pull.rebase false   # intégrer par une fusion (merge)
+git config --global pull.rebase true    # rejouer tes commits locaux au-dessus (rebase)
+git config --global pull.ff only        # n'accepter que l'avance rapide
+```
+Pour débuter, `pull.rebase false` est le choix le plus prévisible. Tu peux aussi préciser à chaque fois : `git pull --rebase` ou `git pull --no-rebase`.
+
+### Autres commandes utiles
+• `git push origin feature/menu` : publier une autre branche (ajoute `-u` la première fois) ;
+• `git switch feature/menu` : si la branche n'existe que sur `origin`, Git crée la branche locale qui la suit ;
+• `git push origin --delete feature/menu` : supprimer une branche sur le serveur ;
+• `git fetch --prune` : oublier les branches de suivi supprimées sur le serveur ;
+• `git push --tags` : publier les étiquettes.
+
+### Forcer un push : seulement si tu sais pourquoi
+`git push --force` remplace la branche du serveur par la tienne, **en effaçant les commits des autres** qui n'y sont pas chez toi. Si tu dois vraiment réécrire une branche qui n'est qu'à toi (après un `--amend` sur ta branche de travail, par exemple), utilise `git push --force-with-lease` : il refuse si quelqu'un a poussé entre-temps. Sur `main`, ne force jamais ; les serveurs permettent d'ailleurs de l'interdire (branche protégée).
+
+### À toi de jouer
+Sans compte en ligne, tu peux simuler un serveur avec un dépôt nu (bare repository) local :
+1. `git init --bare -b main ~/serveur/notes.git`, puis clone-le deux fois : `~/poste-a` et `~/poste-b`.
+2. Dans `poste-a` : un commit, puis `git push -u origin main`.
+3. Dans `poste-b` : `git pull`, un commit sur un fichier, puis dans `poste-a` un commit sur un autre fichier et un push.
+4. Dans `poste-b`, essaie de pousser. Lis le message. Regarde ce qui a changé sans rien modifier, puis intègre et pousse.
+5. Si tu as un compte GitHub ou GitLab : crée une clé Ed25519 avec une phrase de passe, ajoute la clé publique et teste la connexion.
+
+### Correction
+1. `git clone ~/serveur/notes.git ~/poste-a` (et `~/poste-b`) ; Git prévient `You appear to have cloned an empty repository`, c'est normal.
+2. Le push affiche `* [new branch] main -> main` et `branch 'main' set up to track 'origin/main'`.
+4. Refus `! [rejected] main -> main (fetch first)`. Puis `git fetch` ; `git status` indique que les branches ont divergé (1 et 1 commits) ; `git log --oneline main..origin/main` montre le commit de `poste-a`. Ensuite `git pull --no-rebase` (ou `git config pull.rebase false` puis `git pull`) crée un commit de fusion, sans conflit puisque les fichiers sont différents, et `git push` passe.
+5. `ssh-keygen -t ed25519 -C "adresse"`, phrase de passe, `cat ~/.ssh/id_ed25519.pub` collé dans SSH keys, puis `ssh -T git@github.com` affiche `Hi …! You've successfully authenticated`. Un `Permission denied (publickey)` signifie que la clé n'est pas ajoutée au compte, ou pas chargée dans l'agent (`ssh-add -l` pour vérifier).
+"""
+
+    codeblock "bash" {
+      title: "Clé SSH et premier push"
+      code: """
+ssh-keygen -t ed25519 -C "camille.martin@example.org"
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/id_ed25519
+cat ~/.ssh/id_ed25519.pub            # la clé PUBLIQUE, à coller dans SSH keys
+ssh -T git@github.com                # Hi ...! You've successfully authenticated
+git remote add origin git@github.com:camille-martin/notes-reseau.git
+git push -u origin main
+git fetch && git log --oneline main..origin/main
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelle est la différence entre git fetch et git pull ?" {
+        + "fetch télécharge les nouveautés sans modifier ta branche ; pull télécharge puis les intègre à ta branche"
+        - "fetch envoie tes commits, pull les reçoit"
+        - "fetch ne marche qu'en SSH, pull qu'en HTTPS"
+        - "ce sont deux noms de la même commande"
+        explanation: "git fetch met seulement à jour les branches de suivi (origin/main). git pull enchaîne fetch et une fusion ou un rebase dans la branche courante. L'envoi, c'est git push."
+      }
+      question "Que représente origin/main ?" {
+        - "la branche main de ton collègue"
+        + "l'état de la branche main du serveur origin au dernier fetch"
+        - "une branche que tu dois créer à la main"
+        - "la première version du projet"
+        explanation: "origin/main est une branche de suivi à distance : une photo locale du serveur, mise à jour par fetch ou pull. Tu ne commites pas dedans."
+      }
+      question "Ton push est refusé avec « ! [rejected] main -> main (fetch first) ». Que fais-tu ?" {
+        - "git push --force pour imposer ta version"
+        + "git pull, résoudre un éventuel conflit, puis git push"
+        - "supprimer le dépôt distant et le recréer"
+        - "git reset --hard origin/main puis git push"
+        explanation: "Le serveur contient des commits que tu n'as pas. Il faut les intégrer d'abord. --force effacerait le travail des autres ; reset --hard effacerait le tien."
+      }
+      question "À quoi sert l’option -u dans git push -u origin main ?" {
+        - "à pousser toutes les branches à la fois"
+        + "à enregistrer que main suit origin/main, pour que git push et git pull suffisent ensuite"
+        - "à forcer le push"
+        - "à pousser en mode non chiffré"
+        explanation: "-u est l'abréviation de --set-upstream. Après ce premier push, Git sait vers quelle branche distante pousser et depuis laquelle tirer."
+      }
+      question "Quelle partie d’une paire de clés SSH dépose-t-on sur GitHub ou GitLab ?" {
+        - "la clé privée id_ed25519"
+        + "la clé publique id_ed25519.pub"
+        - "les deux clés"
+        - "la phrase de passe"
+        explanation: "Le serveur n'a besoin que de la clé publique pour vérifier que tu possèdes la clé privée. La clé privée et sa phrase de passe ne quittent jamais ta machine."
+      }
+      question "Quelle commande génère une clé SSH avec l’algorithme recommandé par GitHub ?" {
+        - "ssh-keygen -t dsa"
+        + "ssh-keygen -t ed25519 -C « adresse »"
+        - "ssh-add -t ed25519"
+        - "git config --global ssh.key new"
+        explanation: "La documentation de GitHub recommande Ed25519 (RSA 4096 bits seulement pour les systèmes anciens). DSA est obsolète, ssh-add charge une clé existante dans l'agent mais n'en crée pas."
+      }
+      question "ssh -T git@github.com répond « Hi camille! You’ve successfully authenticated, but GitHub does not provide shell access. » Que faut-il en conclure ?" {
+        + "la clé fonctionne ; l'absence de shell est normale"
+        - "la clé est refusée"
+        - "le compte n'a pas le droit de pousser"
+        - "il faut activer le shell dans les réglages de GitHub"
+        explanation: "Ce message confirme l'authentification. GitHub n'offre jamais de shell interactif. Une clé refusée donnerait Permission denied (publickey)."
+      }
+      question "Depuis le 13 août 2021, que faut-il fournir à GitHub pour un push en HTTPS à la place du mot de passe du compte ?" {
+        - "l'adresse électronique du compte"
+        + "un jeton d'accès personnel, ou passer par un gestionnaire d'identifiants"
+        - "la clé SSH privée"
+        - "rien, les push HTTPS sont anonymes"
+        explanation: "GitHub n'accepte plus le mot de passe du compte pour les opérations Git. On utilise un jeton (personal access token), souvent via Git Credential Manager, ou on passe en SSH."
+      }
+      question "Pourquoi préférer git push --force-with-lease à git push --force sur ta propre branche ?" {
+        - "il est plus rapide"
+        + "il refuse d'écraser la branche distante si quelqu'un y a poussé depuis ton dernier fetch"
+        - "il crée une sauvegarde automatique sur le serveur"
+        - "il ne nécessite pas d'authentification"
+        explanation: "--force-with-lease vérifie que la branche distante est toujours dans l'état que tu connais. Sinon il refuse, au lieu d'effacer le travail d'un autre comme le ferait --force."
+      }
+      question "Quelle commande liste les commits présents sur le serveur mais pas encore dans ta branche main locale, après un fetch ?" {
+        - "git log origin/main..main"
+        + "git log main..origin/main"
+        - "git status --remote"
+        - "git diff --staged origin"
+        explanation: "A..B liste les commits atteignables depuis B mais pas depuis A. main..origin/main donne donc ce que le serveur a en plus. origin/main..main donnerait tes commits pas encore poussés."
+      }
+      question "git pull s’arrête avec « fatal: Need to specify how to reconcile divergent branches. » Que signifie ce message ?" {
+        - "le serveur est inaccessible"
+        + "ta branche et la branche distante ont chacune des commits, et Git attend que tu choisisses fusion ou rebase"
+        - "tu as un conflit dans un fichier"
+        - "tu n'as pas configuré user.name"
+        explanation: "Les versions récentes de Git ne choisissent plus seules. Tu règles pull.rebase false (fusion), pull.rebase true (rebase) ou pull.ff only, ou tu précises --no-rebase ou --rebase."
+      }
+      question "Quelle commande relie un dépôt local existant à un dépôt GitHub vide ?" {
+        - "git clone git@github.com:moi/projet.git"
+        + "git remote add origin git@github.com:moi/projet.git"
+        - "git push --create origin"
+        - "git init --remote"
+        explanation: "git remote add enregistre l'adresse du serveur sous le nom origin. git clone créerait une nouvelle copie au lieu d'utiliser ton dépôt existant."
+      }
+      question "Le réseau du lycée bloque le port 22 et ssh -T git@github.com expire. Quelle solution fournie par GitHub peux-tu tester ?" {
+        - "désactiver le pare-feu du lycée"
+        + "SSH sur le port 443 avec l'hôte ssh.github.com"
+        - "utiliser telnet sur le port 23"
+        - "envoyer la clé privée à l'administrateur"
+        explanation: "GitHub accepte SSH sur le port 443 via ssh.github.com (ssh -T -p 443 git@ssh.github.com). Désactiver un pare-feu qu'on ne gère pas n'est pas une option, et une clé privée ne se transmet jamais."
+      }
+    }
+  }
+
+  module "github-gitlab" {
+    title: "Chapitre 8 : collaborer sur GitHub et GitLab (fork, pull request, revue)"
+    duration: "35min"
+    content: """
+### Ce que GitHub et GitLab ajoutent à Git
+Git gère l'historique. Les plateformes ajoutent autour :
+• une interface web pour parcourir le code et l'historique ;
+• des **tickets** (issues) pour décrire bugs et tâches ;
+• les **demandes de fusion** : pull request (PR) sur GitHub, **merge request** (MR) sur GitLab. Même idée, deux noms ;
+• la **revue de code** (code review) ;
+• l'intégration continue (GitHub Actions, GitLab CI/CD) qui lance des tests à chaque push ;
+• des droits d'accès et des branches protégées.
+
+GitLab peut aussi s'installer sur un serveur de l'établissement ou de l'entreprise (édition libre « Community Edition »), ce qui garde le code en interne.
+
+### Deux façons de contribuer
+**Tu as le droit d'écrire dans le dépôt** (projet de ta classe, de ton équipe) : tu crées une branche, tu la pousses, tu ouvres une pull request de ta branche vers `main`.
+
+**Tu n'as pas ce droit** (projet libre d'une autre personne) : tu crées un **fork**, c'est-à-dire une copie du dépôt sous ton compte, sur le serveur. Tu travailles dans ton fork, puis tu proposes ta modification au dépôt d'origine par une pull request.
+
+### Le parcours complet avec un fork
+```bash
+# 1. Sur le site : bouton « Fork ». Puis cloner TON fork
+git clone git@github.com:toi/outil-inventaire.git
+cd outil-inventaire
+# 2. Déclarer le dépôt d'origine, appelé upstream par convention
+git remote add upstream https://github.com/association/outil-inventaire.git
+git remote -v
+# 3. Une branche par contribution
+git switch -c fix/export-csv
+# ... modifications, git add, git commit ...
+git push -u origin fix/export-csv
+# 4. Sur le site : « Compare & pull request », de toi:fix/export-csv vers association:main
+```
+
+Pour garder ton fork à jour avec l'origine :
+```bash
+git switch main
+git fetch upstream
+git merge upstream/main
+git push origin main
+```
+(GitHub propose aussi un bouton « Sync fork ».)
+
+### Une bonne pull request
+• **Petite et ciblée** : une correction ou une fonctionnalité. Une PR de 50 lignes est relue en dix minutes ; une PR de 2 000 lignes ne l'est jamais vraiment.
+• Un **titre clair** et une **description** : ce qui change, pourquoi, comment tester, captures d'écran si l'interface change.
+• Un lien vers le ticket. Sur GitHub, écrire `Closes #12` dans la description ferme le ticket 12 automatiquement quand la PR est fusionnée dans la branche par défaut ; GitLab reconnaît aussi `Closes #12`.
+• Des commits propres, avec de bons messages.
+• Une PR **brouillon** (draft) si le travail n'est pas fini mais que tu veux un premier avis.
+• Lis le fichier `CONTRIBUTING.md` du projet s'il existe : il donne ses règles.
+
+Tant que la PR est ouverte, chaque nouveau `git push` sur la même branche l'actualise : pas besoin d'en ouvrir une nouvelle pour corriger après une remarque.
+
+### La revue de code
+Relire, ce n'est pas juger la personne, c'est améliorer le code ensemble. Sur GitHub, une revue se termine par **Comment** (simple remarque), **Approve** (j'approuve) ou **Request changes** (modifications demandées). GitLab propose des commentaires et un bouton **Approve**.
+
+Ce que tu vérifies en relisant :
+• le code fait-il ce que la description annonce ? As-tu pu le tester ?
+• les tests automatiques (CI) passent-ils ?
+• y a-t-il un secret, un fichier de débogage, un fichier énorme ou généré ?
+• les noms et messages sont-ils clairs ? la documentation est-elle à jour ?
+
+Écris des remarques précises et vérifiables : « Si le fichier est vide, ligne 42, la boucle plante : peux-tu tester ce cas ? » plutôt que « ça ne va pas ». Quand tu reçois une revue, réponds à chaque remarque (corrigé, ou pourquoi tu gardes ton choix).
+
+### Fusionner la pull request
+GitHub propose trois méthodes : **Create a merge commit** (commit de fusion), **Squash and merge** (tous les commits de la PR réunis en un seul) et **Rebase and merge** (les commits rejoués sans commit de fusion). Le projet choisit ; l'important est la cohérence. Après la fusion, supprime la branche (bouton proposé), puis en local : `git switch main`, `git pull`, `git branch -d fix/export-csv`.
+
+### Protéger main
+Dans les réglages du dépôt (branch protection sur GitHub, protected branches sur GitLab), on peut interdire le push direct sur `main`, exiger une PR avec au moins une approbation, exiger que la CI passe, et interdire le push forcé. C'est la configuration recommandée pour un projet d'équipe, même petit.
+
+### À toi de jouer
+En binôme, sur un dépôt GitHub ou GitLab créé par l'un de vous (l'autre est ajouté comme collaborateur ou membre) :
+1. Protège `main` : pas de push direct, une approbation obligatoire.
+2. Chacun ouvre un ticket décrivant une petite tâche (ajouter une section au README, corriger une faute).
+3. Chacun crée une branche, fait la tâche, pousse, et ouvre une PR qui fermera son ticket.
+4. Chacun relit la PR de l'autre : au moins une remarque précise, puis approbation après correction.
+5. Fusionnez, supprimez les branches, mettez vos `main` locaux à jour.
+Variante seul : fais un fork d'un dépôt d'exemple public et ouvre une PR vers ton propre fork d'une branche à une autre.
+
+### Correction
+1. GitHub : Settings > Branches (ou Rules) > ajouter une règle pour `main`, cocher « Require a pull request before merging » avec 1 approbation. GitLab : Settings > Repository > Protected branches, « Allowed to push and merge » : No one, et dans Merge requests, une règle d'approbation.
+2. Bouton « New issue » : titre précis, description de ce qui est attendu. Note le numéro, par exemple `#3`.
+3. `git switch -c docs/section-installation`, modifications, `git commit -m "Ajoute la section installation au README"`, `git push -u origin docs/section-installation`, puis ouvrir la PR avec `Closes #3` dans la description.
+4. Onglet « Files changed » (GitHub) ou « Changes » (GitLab) : commentaire sur une ligne, puis « Request changes ». L'auteur corrige, pousse sur la même branche ; la PR se met à jour ; le relecteur approuve.
+5. Fusion par le bouton, le ticket se ferme automatiquement. En local : `git switch main && git pull && git branch -d docs/section-installation` puis `git fetch --prune`.
+"""
+
+    codeblock "bash" {
+      title: "Contribuer par un fork"
+      code: """
+git clone git@github.com:toi/outil-inventaire.git && cd outil-inventaire
+git remote add upstream https://github.com/association/outil-inventaire.git
+git switch -c fix/export-csv
+git commit -am "Corrige l'export CSV quand un champ contient une virgule"
+git push -u origin fix/export-csv     # puis ouvrir la pull request sur le site
+# plus tard, se remettre à jour
+git switch main && git fetch upstream && git merge upstream/main && git push origin main
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Comment s’appelle sur GitLab l’équivalent d’une pull request de GitHub ?" {
+        - "un fork"
+        - "un ticket"
+        + "une merge request"
+        - "un commit request"
+        explanation: "Pull request (GitHub) et merge request (GitLab) désignent la même chose : une demande de fusion d'une branche, avec discussion et revue."
+      }
+      question "Qu’est-ce qu’un fork ?" {
+        - "une branche locale"
+        + "une copie d'un dépôt sous ton propre compte, sur le serveur"
+        - "un conflit entre deux branches"
+        - "une sauvegarde automatique du dépôt"
+        explanation: "Le fork permet de contribuer à un projet où tu n'as pas le droit d'écrire : tu modifies ta copie, puis tu proposes tes changements par une pull request vers le dépôt d'origine."
+      }
+      question "Par convention, comment nomme-t-on le distant qui pointe vers le dépôt d’origine d’un fork ?" {
+        - "origin"
+        + "upstream"
+        - "master"
+        - "fork"
+        explanation: "origin désigne ton fork (celui que tu as cloné), upstream le dépôt d'origine. git fetch upstream récupère les nouveautés du projet d'origine."
+      }
+      question "Une remarque arrive sur ta pull request ouverte. Comment la corriges-tu ?" {
+        - "en fermant la PR et en en ouvrant une nouvelle"
+        + "en commitant la correction sur la même branche et en la poussant : la PR se met à jour"
+        - "en modifiant directement la branche main"
+        - "en envoyant le fichier corrigé par courriel"
+        explanation: "La PR suit la branche. Chaque push sur cette branche ajoute les commits à la PR, et la discussion reste au même endroit."
+      }
+      question "Sur GitHub, quel choix de fin de revue bloque la fusion jusqu’à correction quand la protection l’exige ?" {
+        - "Comment"
+        - "Approve"
+        + "Request changes"
+        - "Close"
+        explanation: "Request changes signale que des modifications sont nécessaires. Comment est une simple remarque, Approve donne l'accord. Close fermerait la PR sans fusion."
+      }
+      question "Que fait « Closes #12 » dans la description d’une pull request GitHub ?" {
+        - "il ferme la pull request numéro 12"
+        + "il ferme automatiquement le ticket 12 quand la PR est fusionnée dans la branche par défaut"
+        - "il supprime la branche 12"
+        - "il assigne le ticket 12 à l'auteur"
+        explanation: "Les mots-clés comme Closes, Fixes ou Resolves suivis d'un numéro lient la PR au ticket et le ferment à la fusion dans la branche par défaut."
+      }
+      question "Quelle pull request a le plus de chances d’être relue correctement et rapidement ?" {
+        + "une PR courte, sur un seul sujet, avec une description et une façon de tester"
+        - "une PR qui regroupe un mois de travail sur plusieurs sujets"
+        - "une PR sans description, le code parle de lui-même"
+        - "une PR qui reformate tout le projet en plus de la correction"
+        explanation: "Une petite PR ciblée se relit vite et bien. Une PR énorme ou mélangée cache les erreurs, et une PR sans description oblige le relecteur à deviner l'intention."
+      }
+      question "Quelle remarque de revue est la plus utile ?" {
+        - "« Ce code est nul. »"
+        - "« À refaire. »"
+        + "« Ligne 42 : si la liste est vide, la division par len(liste) plante. Peux-tu tester ce cas ? »"
+        - "« Moi j'aurais fait autrement. »"
+        explanation: "Une bonne remarque est précise (où), explique le problème (pourquoi) et propose une action vérifiable. Elle porte sur le code, pas sur la personne."
+      }
+      question "Que fait la méthode « Squash and merge » sur GitHub ?" {
+        - "elle supprime la pull request"
+        + "elle réunit tous les commits de la PR en un seul commit sur la branche cible"
+        - "elle fusionne sans aucun commit"
+        - "elle fusionne toutes les PR ouvertes en même temps"
+        explanation: "Squash and merge compresse les commits de la branche en un seul. Create a merge commit garde les commits et ajoute un commit de fusion ; Rebase and merge rejoue les commits sans commit de fusion."
+      }
+      question "Pourquoi protéger la branche main d’un projet d’équipe ?" {
+        - "pour la rendre invisible aux autres"
+        + "pour imposer une PR relue et des tests réussis avant toute modification, et interdire le push forcé"
+        - "pour chiffrer son contenu"
+        - "pour accélérer les clones"
+        explanation: "Une branche protégée refuse le push direct et le push forcé, et peut exiger une approbation et une CI verte. main reste ainsi toujours dans un état qui fonctionne."
+      }
+      question "Comment mettre à jour la branche main de ton fork avec les nouveautés du dépôt d’origine, en ligne de commande ?" {
+        - "git pull origin main"
+        + "git fetch upstream, git merge upstream/main, puis git push origin main"
+        - "git clone upstream"
+        - "git push upstream main"
+        explanation: "Les nouveautés sont dans upstream, pas dans ton fork (origin). On les récupère, on les fusionne dans main, puis on pousse vers ton fork. Pousser vers upstream demanderait des droits que tu n'as pas."
+      }
+      question "À quoi sert une pull request en brouillon (draft) ?" {
+        - "à proposer du code sans aucun commit"
+        + "à montrer un travail en cours et demander un premier avis, sans qu'il puisse être fusionné"
+        - "à cacher la PR aux autres membres"
+        - "à supprimer la branche après relecture"
+        explanation: "Une PR brouillon est visible et peut être commentée, mais elle est signalée comme non prête : elle ne peut pas être fusionnée tant qu'elle n'est pas marquée prête pour la revue."
+      }
+    }
+  }
+
+  module "gitignore-secrets" {
+    title: "Chapitre 9 : .gitignore et secrets : ce qui ne doit jamais entrer dans un dépôt"
+    duration: "35min"
+    content: """
+### Ce qui n'a rien à faire dans un dépôt
+• les **secrets** : mots de passe, clés d'API, jetons, clés privées SSH ou TLS, fichiers `.env`, chaînes de connexion à une base ;
+• les fichiers **générés** : compilation (`build/`, `dist/`, `*.class`, `__pycache__/`), dépendances téléchargées (`node_modules/`, `venv/`) : on les recrée à partir des sources ;
+• les fichiers **personnels** : réglages d'éditeur (`.vscode/` selon les projets, `.idea/`), fichiers du système (`.DS_Store`, `Thumbs.db`) ;
+• les **journaux** et fichiers temporaires (`*.log`, `*.tmp`) ;
+• les gros fichiers binaires (images disques, vidéos, sauvegardes) : Git garde chaque version, le dépôt enfle vite.
+
+### Le fichier .gitignore
+Un fichier texte nommé `.gitignore`, à la racine du dépôt, liste des motifs. Les fichiers non suivis qui y correspondent n'apparaissent plus dans `git status` et sont refusés par `git add` (sauf `git add -f`). Le `.gitignore` lui-même **se commite** : toute l'équipe partage les mêmes règles.
+
+| Motif | Effet |
+|---|---|
+| `# texte` | commentaire |
+| `*.log` | tous les fichiers finissant par .log, dans tous les dossiers |
+| `build/` | tout dossier nommé build, où qu'il soit |
+| `/todo.txt` | seulement `todo.txt` à la racine du dépôt |
+| `!garder.log` | exception : ne pas ignorer ce fichier |
+| `doc/**/*.pdf` | les PDF de doc et de tous ses sous-dossiers |
+| `.env` | le fichier .env, où qu'il soit |
+
+Limite à connaître : une exception `!` ne peut pas faire revenir un fichier si son **dossier parent** est ignoré.
+
+Exemple pour un petit projet Python :
+```text
+# Secrets
+.env
+*.pem
+id_ed25519*
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+
+# Journaux
+*.log
+```
+Garde à côté un `.env.example`, **commité**, qui liste les variables nécessaires avec des valeurs factices (`DB_PASSWORD=a_remplacer`). Chaque personne copie ce fichier en `.env` et y met ses propres valeurs.
+
+Les modèles du dépôt public `github/gitignore` (un par langage) sont un bon point de départ ; GitHub et GitLab les proposent à la création d'un dépôt.
+
+### Vérifier une règle
+```text
+$ git check-ignore -v logs/app.log
+.gitignore:4:*.log	logs/app.log
+```
+La réponse donne le fichier, la ligne et le motif responsables. Aucune sortie : le fichier n'est pas ignoré. `git status --ignored` liste les fichiers ignorés.
+
+### Piège : un fichier déjà suivi n'est pas ignoré
+`.gitignore` ne concerne que les fichiers **non suivis**. Si `config.local` a déjà été commité, l'ajouter au `.gitignore` ne change rien : Git continue de suivre ses modifications. Il faut le retirer du suivi :
+```bash
+git rm --cached config.local      # le fichier reste sur le disque
+echo "config.local" >> .gitignore
+git commit -m "Ne suit plus config.local"
+```
+Il reste cependant dans les anciens commits.
+
+### Autres fichiers d'exclusion
+• `.git/info/exclude` : mêmes motifs, mais **non partagés** (propres à ta copie) ;
+• `git config --global core.excludesFile ~/.gitignore_global` : un fichier pour tous tes dépôts, idéal pour `.DS_Store` ou les réglages de ton éditeur.
+
+### Pourquoi un secret commité est grave
+Un commit est **permanent dans l'historique**. Supprimer le fichier dans un commit suivant ne sert à rien : `git log -p` ou `git show` l'affichent toujours, et chaque clone en a une copie. Sur un dépôt public, des robots parcourent en permanence les plateformes à la recherche de clés : une clé publiée peut être exploitée en quelques minutes. Même sur un dépôt privé, toute personne qui a accès au dépôt, aujourd'hui ou plus tard, voit le secret.
+
+### Que faire si un secret a été commité
+**Avant le push** : le secret n'est que chez toi. Retire-le du commit (`git restore --staged`, ou `git reset --soft HEAD~1` puis nouveau commit sans le fichier, ou `git commit --amend`), ajoute la règle au `.gitignore`.
+
+**Après le push**, dans cet ordre :
+1. **Révoque ou change le secret immédiatement** (nouveau mot de passe, nouvelle clé d'API, nouveau jeton). C'est l'étape qui compte : un secret révoqué ne donne plus accès à rien. La documentation de GitHub le place en premier.
+2. Vérifie dans les journaux du service concerné qu'il n'a pas été utilisé.
+3. Préviens la personne responsable (enseignant, administrateur, responsable sécurité).
+4. Seulement ensuite, si nécessaire, nettoie l'historique avec l'outil `git filter-repo` (GitHub recommande la version 2.47 ou plus, avec l'option `--sensitive-data-removal`). Cela réécrit l'historique : tous les membres doivent recloner, et les copies déjà faites (forks, clones, caches) gardent le secret. D'où la règle : **on révoque toujours, même après nettoyage**.
+
+### Prévenir plutôt que réparer
+• `.gitignore` en place **dès le premier commit** ;
+• `git status` et `git diff --staged` avant chaque commit, et jamais `git add .` sans avoir regardé ;
+• les secrets dans des variables d'environnement, un fichier `.env` ignoré ou un gestionnaire de secrets, jamais écrits en dur dans le code ;
+• l'analyse des secrets de la plateforme : GitHub propose le **secret scanning** et la **push protection**, qui bloque un push contenant un secret reconnu ; GitLab propose une détection équivalente ;
+• un outil local qui analyse les commits avant le push, par exemple gitleaks, appelé depuis un hook `pre-commit`.
+
+L'OWASP (Secrets Management Cheat Sheet) et l'ANSSI recommandent de ne jamais stocker de secrets en clair dans le code source et de prévoir leur renouvellement.
+
+### À toi de jouer
+Dans un dépôt de test :
+1. Crée `app.py`, `.env` (contenant `API_KEY=essai123`), `debug.log`, un dossier `__pycache__/` avec un fichier dedans et `.DS_Store`. Écris le `.gitignore` adapté. `git status -s` ne doit montrer que `app.py` et `.gitignore`.
+2. Vérifie quelle règle ignore `debug.log`.
+3. Commite volontairement un fichier `config.ini` contenant `password=essai`, puis ajoute `config.ini` au `.gitignore`. Que montre `git status` après une modification de `config.ini` ? Corrige.
+4. Prouve que le mot de passe de `config.ini` est encore lisible dans l'historique.
+5. Imagine que ce dépôt était public et que le mot de passe était réel : écris les étapes, dans l'ordre.
+
+### Correction
+1. `.gitignore` : `.env`, `*.log`, `__pycache__/`, `.DS_Store`. `git status -s` affiche `?? .gitignore` et `?? app.py`.
+2. `git check-ignore -v debug.log` répond `.gitignore:2:*.log	debug.log` (le numéro de ligne dépend de ton fichier).
+3. `config.ini` modifié apparaît toujours en ` M` : il est suivi, le `.gitignore` ne s'applique pas. Correction : `git rm --cached config.ini` puis `git commit -m "Ne suit plus config.ini"` ; ensuite les modifications n'apparaissent plus.
+4. `git log --oneline -- config.ini` montre le commit d'ajout, et `git show <commit>:config.ini` affiche `password=essai`. Le fichier a disparu des nouveaux commits, pas de l'historique.
+5. Changer le mot de passe tout de suite (là où il est utilisé) ; vérifier les journaux de connexion ; prévenir le responsable ; puis nettoyer l'historique avec `git filter-repo`, forcer le push après accord de l'équipe, demander à chacun de recloner ; enfin ajouter une protection (push protection, gitleaks) pour que cela ne se reproduise pas.
+"""
+
+    codeblock "bash" {
+      title: "Mettre en place un .gitignore et vérifier"
+      code: """
+cat > .gitignore << 'FIN'
+.env
+*.log
+__pycache__/
+.DS_Store
+FIN
+cp .env.example .env              # chacun remplit ses propres valeurs
+git check-ignore -v .env debug.log
+git status --ignored
+git rm --cached config.ini        # arrêter de suivre un fichier déjà commité
+git diff --staged                 # relire avant chaque commit
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Ton .gitignore contient *.log. Le fichier logs/app.log est-il ignoré ?" {
+        + "oui, le motif s'applique dans tous les dossiers"
+        - "non, seulement à la racine"
+        - "non, il faudrait écrire logs/*.log"
+        - "oui, mais seulement s'il est vide"
+        explanation: "Un motif sans barre oblique s'applique à tous les niveaux. Pour se limiter à la racine, on écrit /app.log."
+      }
+      question "Quelle est la différence entre /todo.txt et todo.txt dans un .gitignore ?" {
+        - "aucune"
+        + "/todo.txt n'ignore que le fichier à la racine du dépôt, todo.txt l'ignore partout"
+        - "/todo.txt ignore un dossier, todo.txt un fichier"
+        - "/todo.txt désigne un chemin absolu du système"
+        explanation: "La barre oblique initiale ancre le motif à la racine du dépôt (là où est le .gitignore), pas à la racine du disque. Sans elle, le motif s'applique dans tous les sous-dossiers."
+      }
+      question "Tu ajoutes config.local au .gitignore, mais git status montre toujours ses modifications. Pourquoi ?" {
+        - "le .gitignore n'a pas été commité"
+        + "le fichier était déjà suivi ; .gitignore ne concerne que les fichiers non suivis"
+        - "il faut redémarrer Git"
+        - "les fichiers .local ne peuvent pas être ignorés"
+        explanation: "Un fichier déjà commité reste suivi. Il faut git rm --cached config.local puis commiter ; le fichier reste sur le disque et sera ensuite ignoré."
+      }
+      question "Quelle commande indique quelle règle ignore un fichier donné ?" {
+        - "git status -s"
+        - "git log --ignored"
+        + "git check-ignore -v fichier"
+        - "git diff --gitignore"
+        explanation: "git check-ignore -v affiche le fichier d'exclusion, le numéro de ligne et le motif responsables. Sans sortie, le fichier n'est pas ignoré."
+      }
+      question "Tu as poussé sur un dépôt public un fichier contenant une clé d’API réelle. Quelle est la première chose à faire ?" {
+        - "supprimer le fichier et faire un nouveau commit"
+        - "réécrire l'historique avec git filter-repo"
+        + "révoquer la clé et en générer une nouvelle"
+        - "passer le dépôt en privé"
+        explanation: "La clé a pu être copiée dès sa publication. Seule la révocation la rend inutilisable. Supprimer le fichier ne l'enlève pas de l'historique ; nettoyer l'historique ou passer en privé ne retire pas les copies déjà faites."
+      }
+      question "Pourquoi supprimer un fichier secret dans un nouveau commit ne suffit-il pas ?" {
+        - "parce que Git refuse de supprimer les fichiers secrets"
+        + "parce que le fichier reste dans les commits précédents, lisibles par git log -p ou git show"
+        - "parce que la suppression n'est pas envoyée par git push"
+        - "parce que le fichier reste dans le .gitignore"
+        explanation: "Chaque commit est un instantané complet et permanent. Le secret reste dans l'historique et dans chaque clone. Il faut révoquer le secret, et éventuellement réécrire l'historique."
+      }
+      question "Quel fichier faut-il commiter pour indiquer les variables nécessaires sans exposer de secret ?" {
+        - ".env"
+        + ".env.example avec des valeurs factices"
+        - ".git/config"
+        - "id_ed25519"
+        explanation: "Le .env.example documente les variables attendues avec des valeurs à remplacer. Le vrai .env, ignoré, contient les valeurs de chacun. id_ed25519 est une clé privée, à ne jamais commiter."
+      }
+      question "Que fait la push protection de GitHub ?" {
+        - "elle chiffre le contenu du dépôt"
+        + "elle bloque un push qui contient un secret reconnu, avant qu'il soit publié"
+        - "elle empêche les push forcés"
+        - "elle protège la branche main contre les push directs"
+        explanation: "La push protection, liée au secret scanning, analyse les commits envoyés et refuse ceux qui contiennent un secret d'un format connu. Les push forcés et directs se gèrent par la protection de branche."
+      }
+      question "Ton .gitignore contient build/ puis !build/garder.txt. Le fichier build/garder.txt est-il suivi ?" {
+        - "oui, l'exception l'emporte toujours"
+        + "non, une exception ne peut pas réintégrer un fichier dont le dossier parent est ignoré"
+        - "oui, mais seulement à la racine"
+        - "non, car les exceptions ne fonctionnent qu'avec des extensions"
+        explanation: "Quand un dossier est ignoré, Git n'en parcourt même pas le contenu. Pour garder un fichier, on ignore build/* (le contenu) au lieu de build/ (le dossier), puis on ajoute l'exception."
+      }
+      question "Quel fichier permet d’ignorer des fichiers dans ton dépôt sans partager la règle avec l’équipe ?" {
+        - ".gitignore"
+        + ".git/info/exclude"
+        - ".gitattributes"
+        - ".git/HEAD"
+        explanation: ".git/info/exclude a la même syntaxe que .gitignore mais n'est jamais commité. Pour tous tes dépôts, on utilise core.excludesFile."
+      }
+      question "Lequel de ces fichiers doit normalement être commité ?" {
+        - "node_modules/"
+        - "__pycache__/module.cpython-311.pyc"
+        + ".gitignore"
+        - "debug.log"
+        explanation: "Le .gitignore est partagé pour que toute l'équipe ignore les mêmes fichiers. Les dépendances, le cache Python et les journaux sont générés et n'ont pas leur place dans le dépôt."
+      }
+      question "Après une réécriture de l’historique avec git filter-repo pour retirer un secret, le secret est-il en sécurité ?" {
+        - "oui, il a disparu partout"
+        + "non, les clones, forks et caches déjà faits le contiennent encore ; il faut l'avoir révoqué"
+        - "oui, si le dépôt est privé"
+        - "oui, après un git gc"
+        explanation: "Le nettoyage ne touche que les dépôts réécrits. Toute copie antérieure garde le secret. C'est pourquoi la révocation passe toujours en premier."
+      }
+    }
+  }
+
+  module "synthese" {
+    title: "Chapitre 10 : synthèse, mini-projet guidé"
+    duration: "40min"
+    content: """
+### Le projet
+Avec un ou deux camarades, vous versionnez la **documentation réseau** d'une petite structure (un lycée ou une PME de 20 postes) : plan d'adressage, liste des VLAN, procédures, et un petit script de sauvegarde. Le dépôt est hébergé sur GitHub ou GitLab (ou un dépôt nu local si vous n'avez pas de compte, comme au chapitre 7).
+
+À livrer :
+• un dépôt propre dès le premier commit (`README.md`, `.gitignore`, `.env.example`) ;
+• `main` protégée ; tout passe par des pull requests (merge requests) relues ;
+• au moins trois branches fusionnées, dont une avec un conflit résolu ;
+• une annulation propre d'un commit déjà poussé ;
+• une étiquette `v1.0` sur la version finale ;
+• une fiche de recette.
+
+### Étape 1 : mise en place (une seule personne)
+```bash
+git config --global user.name "…" ; git config --global user.email "…"
+mkdir doc-reseau && cd doc-reseau && git init
+printf '.env\n*.log\n.DS_Store\n' > .gitignore
+printf 'NAS_USER=a_remplacer\nNAS_PASSWORD=a_remplacer\n' > .env.example
+echo "# Documentation réseau" > README.md
+git add . && git status -s && git commit -m "Initialise la documentation réseau"
+```
+Crée le dépôt vide en ligne, puis `git remote add origin …` et `git push -u origin main`. Ajoute les autres membres, protège `main` (une approbation obligatoire, pas de push forcé).
+
+### Étape 2 : répartir le travail
+Ouvrez un ticket par tâche :
+• `#1` plan d'adressage (`adressage.md`) ;
+• `#2` liste des VLAN (`vlans.md`) ;
+• `#3` script de sauvegarde (`sauvegarde.sh`, qui lit ses identifiants dans `.env`) ;
+• `#4` section « Contacts et procédure d'urgence » dans `README.md`.
+Chaque personne clone le dépôt, configure sa clé SSH et prend un ticket.
+
+### Étape 3 : branches et pull requests
+Pour chaque ticket : `git switch -c feature/…`, commits avec messages clairs, `git push -u origin feature/…`, PR avec `Closes #n`, revue par un autre membre, correction, fusion, suppression de la branche, `git switch main && git pull`.
+
+### Étape 4 : provoquer et résoudre un conflit
+Deux personnes modifient en même temps la **même ligne** de `README.md` (par exemple le numéro de téléphone du support) sur deux branches. La première PR est fusionnée. La seconde est alors en conflit : son auteur récupère `main` dans sa branche (`git switch sa-branche`, `git pull origin main` ou `git fetch` puis `git merge origin/main`), résout les marqueurs, `git add`, `git commit`, pousse : la PR redevient fusionnable.
+
+### Étape 5 : annuler un commit publié
+Un membre fusionne par erreur une modification fausse dans `vlans.md` (mauvais numéro de VLAN). Annulez-la sur `main` par une branche `fix/…` contenant `git revert <commit>`, puis une PR. Interdit : `reset` et push forcé sur `main`.
+
+### Étape 6 : vérifier qu'aucun secret n'est publié
+Créez votre `.env` local avec de fausses valeurs, et vérifiez qu'il n'apparaît jamais : `git check-ignore -v .env`, `git log --all --oneline -- .env` (doit être vide). Si le projet est sur GitHub, regardez si le secret scanning est actif dans les réglages.
+
+### Étape 7 : livrer
+```bash
+git switch main && git pull
+git tag -a v1.0 -m "Documentation réseau, version livrée"
+git push origin v1.0
+```
+
+### Fiche de recette
+| Test | Commande ou action | Attendu |
+|---|---|---|
+| Push direct sur main refusé | `git push origin main` après un commit local sur `main` | refus du serveur (branche protégée) |
+| Historique lisible | `git log --oneline --graph --all` | messages clairs, fusions visibles |
+| Tickets fermés | page des tickets | `#1` à `#4` fermés par leurs PR |
+| Conflit résolu | `grep -rn '<<<<<<<' --exclude-dir=.git .` | aucune sortie |
+| Annulation propre | `git log --oneline --grep=Revert` | un commit `Revert "…"` |
+| Secret absent | `git log --all --oneline -- .env` | aucune sortie |
+| Version livrée | `git ls-remote --tags origin` | `refs/tags/v1.0` présent |
+
+### À toi de jouer
+Réalisez le projet, étapes 1 à 7, puis répondez à ces trois situations :
+1. Un membre a lancé `git reset --hard HEAD~3` sur sa branche locale et pense avoir perdu deux jours de travail commité.
+2. `git push` est refusé avec `(fetch first)` alors que tu es seul sur ta branche de fonctionnalité… mais tu as fusionné ta PR depuis le site, puis continué à commiter sur la même branche.
+3. Un camarade propose « pour aller plus vite », de mettre le vrai mot de passe du NAS dans `sauvegarde.sh` et de rendre le dépôt public pour le montrer au jury.
+
+### Correction
+Points de contrôle du projet :
+• étape 1 : `.gitignore` présent dans le premier commit ; `.env` n'apparaît dans aucun commit ;
+• étape 3 : chaque PR a une description, au moins une remarque de revue et une approbation ; branches supprimées après fusion ;
+• étape 4 : le commit de fusion de la branche en conflit ne contient aucun marqueur ;
+• étape 5 : `main` montre un commit `Revert` ; l'historique n'a pas été réécrit (aucun push forcé) ;
+• étape 7 : l'étiquette `v1.0` est visible sur le serveur.
+
+Situations :
+1. Les commits ne sont pas perdus : `git reflog` montre l'état avant le reset (`HEAD@{1}`). `git reset --hard HEAD@{1}` (ou `git branch sauvetage <identifiant>`) les récupère. Si la branche avait été poussée, `origin/la-branche` les contient aussi. Seules d'éventuelles modifications jamais commitées sont perdues.
+2. Le site a pu modifier la branche (par exemple un bouton de mise à jour de la branche, ou une correction faite en ligne par un relecteur). `git fetch`, `git log --oneline sa-branche..origin/sa-branche` pour voir ces commits, puis `git pull` et `git push`. Mieux : après une fusion, repars de `main` à jour sur une **nouvelle** branche pour la tâche suivante.
+3. Refuser : un mot de passe ne s'écrit jamais dans le code. Le script lit ses identifiants dans `.env` (ignoré) ; `.env.example` documente les variables. Si le mot de passe a déjà été commité, il faut le **changer** avant toute publication, puis nettoyer l'historique ; passer le dépôt en public sans cela publie le mot de passe à tout le monde.
+
+### Pour aller plus loin
+• Pro Git, Scott Chacon et Ben Straub, Apress, traduit en français, disponible librement sur le site officiel de Git : https://git-scm.com/book/fr/v2
+• Documentation de référence de Git (pages de manuel git-commit, git-reset, git-merge, gitignore…), git-scm.com : https://git-scm.com/docs
+• GitHub Docs : clés SSH, pull requests, branches protégées, suppression de données sensibles, GitHub : https://docs.github.com
+• GitLab Docs : merge requests, protected branches, secret detection, GitLab : https://docs.gitlab.com
+• Secrets Management Cheat Sheet, OWASP : https://cheatsheetseries.owasp.org
+• Conventional Commits 1.0.0 : https://www.conventionalcommits.org/fr/v1.0.0/
+"""
+
+    codeblock "bash" {
+      title: "Recette rapide du dépôt"
+      code: """
+git log --oneline --graph --all | head -20
+git log --oneline --grep=Revert
+grep -rn '<<<<<<<' --exclude-dir=.git .      # ne doit rien afficher
+git check-ignore -v .env
+git log --all --oneline -- .env              # ne doit rien afficher
+git ls-remote --tags origin                  # refs/tags/v1.0
+"""
+    }
+
+    quiz {
+      pick: 10
+      question "Dans quel ordre se déroule le cycle de base pour enregistrer une modification ?" {
+        - "commit, add, modifier, status"
+        + "modifier, status, add, commit"
+        - "add, modifier, commit, status"
+        - "push, add, commit, modifier"
+        explanation: "On modifie, on regarde l'état, on choisit ce qui part dans l'index avec add, puis on enregistre avec commit. Le push vient ensuite, pour publier."
+      }
+      question "Quelle commande t’évite le plus sûrement de commiter un secret par erreur, juste avant le commit ?" {
+        - "git log --oneline"
+        + "git diff --staged"
+        - "git branch -vv"
+        - "git fetch"
+        explanation: "git diff --staged montre exactement le contenu qui partira dans le commit. C'est là qu'on repère un mot de passe ou un fichier inattendu."
+      }
+      question "Un commit erroné a été poussé sur main, partagée par toute l’équipe. Comment l’annuler ?" {
+        - "git reset --hard HEAD~1 puis git push --force"
+        + "git revert <commit> puis git push"
+        - "git commit --amend puis git push --force"
+        - "supprimer la branche main et la recréer"
+        explanation: "revert ajoute un commit inverse sans réécrire l'historique partagé. Les autres solutions forcent la réécriture de main et cassent les copies des autres membres."
+      }
+      question "Que fait git restore --staged fichier ?" {
+        + "il retire le fichier de l'index en gardant ses modifications sur le disque"
+        - "il supprime le fichier du disque"
+        - "il remet le fichier dans l'état du dernier commit en écrasant les modifications"
+        - "il ajoute le fichier à l'index"
+        explanation: "--staged agit sur l'index seulement. Sans --staged, restore écraserait la modification du répertoire de travail."
+      }
+      question "Quelle commande crée la branche feature/vlan et s’y place ?" {
+        - "git branch -d feature/vlan"
+        - "git merge feature/vlan"
+        + "git switch -c feature/vlan"
+        - "git push -u origin feature/vlan"
+        explanation: "git switch -c crée et bascule. branch -d supprime, merge fusionne, push -u publie une branche existante."
+      }
+      question "La fusion affiche « Fast-forward ». Qu’est-ce que cela signifie ?" {
+        - "un conflit a été résolu automatiquement"
+        + "la branche courante a simplement avancé jusqu'au dernier commit de l'autre branche, sans commit de fusion"
+        - "la fusion a été faite en mode rapide en sautant les vérifications"
+        - "les commits ont été compressés en un seul"
+        explanation: "Comme la branche courante n'avait pas avancé, Git déplace simplement son étiquette. Aucun nouveau commit n'est créé."
+      }
+      question "Quelle partie d’un fichier en conflit faut-il impérativement retirer avant git add ?" {
+        - "les lignes identiques des deux côtés"
+        + "les lignes de marqueurs <<<<<<<, ======= et >>>>>>>"
+        - "la première ligne du fichier"
+        - "rien, Git les retire au commit"
+        explanation: "Les marqueurs sont du texte écrit par Git dans le fichier. Git ne les retire pas : il faut les supprimer en gardant le contenu final voulu."
+      }
+      question "Tu es perdu au milieu d’une fusion avec plusieurs conflits. Quelle commande remet tout comme avant ?" {
+        - "git revert HEAD"
+        + "git merge --abort"
+        - "git stash pop"
+        - "git push --force"
+        explanation: "git merge --abort annule la fusion en cours. Tu peux ensuite recommencer calmement ou demander de l'aide."
+      }
+      question "Que fait git fetch ?" {
+        - "il envoie tes commits au serveur"
+        + "il télécharge les nouveautés du serveur dans les branches de suivi, sans modifier ta branche"
+        - "il fusionne la branche du serveur dans la tienne"
+        - "il supprime les branches locales"
+        explanation: "fetch est sans risque : il met à jour origin/… seulement. C'est pull qui intègre ensuite les changements dans ta branche."
+      }
+      question "Ton push est refusé car le serveur contient des commits que tu n’as pas. Quelle est la bonne réaction ?" {
+        - "git push --force"
+        + "git pull, résoudre les conflits éventuels, puis git push"
+        - "recloner le dépôt et recopier tes fichiers à la main"
+        - "attendre que le serveur accepte"
+        explanation: "On intègre d'abord le travail des autres. Le push forcé les effacerait du serveur."
+      }
+      question "Quelle URL correspond à un accès SSH à un dépôt GitHub ?" {
+        - "https://github.com/moi/projet.git"
+        + "git@github.com:moi/projet.git"
+        - "ssh://moi:motdepasse@github.com/projet"
+        - "ftp://github.com/moi/projet.git"
+        explanation: "git@github.com:utilisateur/depot.git est la forme SSH. La forme https:// utilise un jeton. On ne met jamais de mot de passe dans une URL."
+      }
+      question "Quel fichier de la paire de clés SSH ne doit jamais quitter ta machine ?" {
+        - "id_ed25519.pub"
+        + "id_ed25519"
+        - "known_hosts"
+        - ".gitconfig"
+        explanation: "id_ed25519, sans extension, est la clé privée. id_ed25519.pub est la clé publique, faite pour être déposée sur les serveurs."
+      }
+      question "Pourquoi faire un fork plutôt qu’une branche pour contribuer à un projet libre d’une autre organisation ?" {
+        - "parce qu'un fork est plus rapide à cloner"
+        + "parce que tu n'as pas le droit de créer des branches dans leur dépôt ; le fork est ta copie où tu peux écrire"
+        - "parce que les branches n'existent pas sur GitHub"
+        - "parce qu'un fork fusionne automatiquement les modifications"
+        explanation: "Sans droit d'écriture sur le dépôt d'origine, tu travailles dans ta copie (fork), puis tu proposes la modification par une pull request."
+      }
+      question "Quelle pratique de pull request facilite le plus la revue ?" {
+        - "regrouper tout le travail de la semaine dans une seule PR"
+        + "une PR courte, sur un seul sujet, avec description et façon de tester"
+        - "ne pas mettre de description pour aller plus vite"
+        - "ouvrir une nouvelle PR à chaque correction demandée"
+        explanation: "Une petite PR ciblée et décrite se relit vite et bien. Les corrections se poussent sur la même branche, la PR se met à jour."
+      }
+      question "Le .gitignore contient .env, mais un .env avait été commité avant. Que faut-il faire pour que Git cesse de le suivre ?" {
+        - "rien, le .gitignore suffit"
+        + "git rm --cached .env puis commiter"
+        - "git restore .env"
+        - "git reset --hard"
+        explanation: "Un fichier suivi reste suivi malgré le .gitignore. git rm --cached le retire du suivi sans le supprimer du disque. Et s'il contenait de vrais secrets, il faut les changer."
+      }
+      question "Un mot de passe réel a été poussé sur un dépôt public. Quelle est la toute première action ?" {
+        - "réécrire l'historique avec git filter-repo"
+        - "supprimer le fichier dans un nouveau commit"
+        + "changer ou révoquer le mot de passe"
+        - "supprimer le dépôt"
+        explanation: "Le secret a pu être copié dès la publication. Le changer le rend inutile pour un attaquant. Le nettoyage de l'historique vient après et ne suffit jamais seul."
+      }
+      question "Après un git reset --hard malheureux, où retrouver l’identifiant des commits perdus ?" {
+        - "dans git stash list"
+        - "dans le .gitignore"
+        + "dans git reflog"
+        - "dans git config"
+        explanation: "Le reflog garde les positions successives de HEAD (90 jours par défaut). On y retrouve le commit d'avant le reset pour y revenir."
+      }
+      question "Quel message de commit respecte le mieux les conseils du cours ?" {
+        - "modifs"
+        - "fix"
+        + "Corrige le numéro du VLAN invités (30 au lieu de 40)"
+        - "travail de mardi après-midi, plein de choses"
+        explanation: "Le message dit précisément ce que fait le commit, en une ligne courte. Les autres ne disent rien du contenu."
+      }
+      question "Quelle commande publie l’étiquette v1.0 sur le serveur ?" {
+        - "git tag -a v1.0"
+        + "git push origin v1.0"
+        - "git commit --tag v1.0"
+        - "git fetch --tags"
+        explanation: "git tag crée l'étiquette en local seulement. Elle n'est envoyée que par git push origin v1.0 (ou git push --tags). git fetch --tags fait l'inverse : il récupère."
+      }
+      question "Ton collègue veut utiliser git push --force sur main pour « nettoyer l’historique ». Quel est le risque principal ?" {
+        - "aucun, si personne n'est connecté"
+        + "effacer du serveur les commits des autres et désynchroniser toutes les copies"
+        - "rendre le dépôt public"
+        - "supprimer les tickets"
+        explanation: "Le push forcé remplace la branche du serveur par la tienne. Les commits que tu n'as pas disparaissent du serveur et tous les membres ont un historique qui ne correspond plus. On protège main pour l'interdire."
+      }
+    }
+  }
+}

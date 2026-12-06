@@ -1,0 +1,1370 @@
+tdc-version: 2
+type: course
+
+course "algorithmique" {
+  title: "Algorithmique : apprendre à raisonner"
+  description: """
+Ce cours apprend à résoudre un problème avant d'écrire du code : décrire une méthode en étapes claires, vérifier qu'elle donne le bon résultat, puis estimer si elle tiendra quand les données grossiront. Il s'adresse aux élèves de BTS SIO (SLAM et SISR), BTS CIEL, BUT informatique et réseaux, et aux autodidactes qui savent déjà écrire quelques lignes de Python.
+
+À la fin, tu sauras :
+• écrire un algorithme en pseudo-code puis le traduire en Python ;
+• suivre une exécution à la main avec un tableau de trace et repérer une boucle qui ne s'arrête pas ;
+• compter les opérations d'un programme et donner sa complexité avec la notation O ;
+• choisir entre recherche linéaire et recherche dichotomique ;
+• expliquer et coder les tris par sélection, par insertion et par fusion ;
+• écrire une fonction récursive correcte, avec son cas de base ;
+• utiliser la bonne structure : pile, file, dictionnaire, arbre ou graphe ;
+• trouver le plus court chemin entre deux équipements d'un réseau avec un parcours en largeur (BFS).
+
+Chaque chapitre suit le même rythme : une idée, des exemples déroulés pas à pas, un exercice corrigé, puis une banque de questions (5 tirées au hasard à chaque essai, donc refais-les plusieurs fois). Le dernier chapitre est un mini-projet guidé : un outil qui lit la carte d'un réseau et calcule les chemins entre les équipements.
+
+Prérequis : connaître les bases de Python (variables, if, for, while, listes, fonctions). Le cours « Python : les bases de la programmation » suffit. Python 3 est installé par défaut sur Debian et Ubuntu ; sous Windows, il s'installe depuis python.org ou le Microsoft Store.
+"""
+  category: "programming"
+  level: "intermediate"
+  duration: "6h30"
+  icon: "AccountTree"
+  keywords: ["algorithmique", "algorithme", "pseudo-code", "complexité", "notation O", "recherche dichotomique", "tri", "tri fusion", "tri par insertion", "récursivité", "pile", "file", "dictionnaire", "arbre", "graphe", "bfs", "plus court chemin", "python"]
+
+  module "algorithme-pseudocode" {
+    title: "Chapitre 1 : algorithme, pseudo-code et variables"
+    duration: "35min"
+    content: """
+Un **algorithme** est une suite finie d'instructions précises qui transforme des données d'entrée en un résultat. Une recette de cuisine en est un, une procédure de dépannage aussi. Le mot vient du nom du mathématicien al-Khwârizmî (IXe siècle).
+
+Un bon algorithme a trois qualités :
+• il **se termine** : il ne tourne pas indéfiniment ;
+• il est **correct** : il donne le bon résultat pour toutes les entrées prévues, y compris les cas limites (liste vide, zéro, valeur négative) ;
+• il est **précis** : chaque étape a un seul sens possible. « Ajouter un peu de sel » n'est pas une instruction d'algorithme.
+
+### Entrée, traitement, sortie
+
+Avant d'écrire quoi que ce soit, réponds à trois questions :
+1. **Entrées** : de quoi ai-je besoin ? (une liste de notes, une adresse IP, un fichier de journal)
+2. **Sortie** : qu'est-ce que je dois rendre ? (une moyenne, oui ou non, un nombre)
+3. **Traitement** : quelles étapes relient les deux ?
+
+### Le pseudo-code
+
+Le **pseudo-code** décrit l'algorithme en français structuré, sans se soucier de la syntaxe d'un langage. Il n'a pas de norme officielle : chaque manuel a ses mots-clés. Ce cours utilise ceux-ci :
+
+| Pseudo-code | Python |
+|---|---|
+| `x ← 5` (affectation) | `x = 5` |
+| `LIRE x` | `x = input()` |
+| `AFFICHER x` | `print(x)` |
+| `SI ... ALORS ... SINON ... FIN SI` | `if ...: ... else: ...` |
+| `POUR i DE 1 À n ... FIN POUR` | `for i in range(1, n + 1):` |
+| `TANT QUE ... FAIRE ... FIN TANT QUE` | `while ...:` |
+
+La flèche `←` se lit « reçoit ». `x ← x + 1` veut dire : calcule `x + 1`, puis range le résultat dans `x`. Ce n'est pas une égalité mathématique.
+
+### Les variables
+
+Une **variable** est un nom qui désigne une valeur rangée en mémoire. Elle a un **type** : entier, réel (flottant), chaîne de caractères, booléen (vrai ou faux). En algorithmique, on choisit des noms qui disent ce que contient la variable : `total_octets` plutôt que `t`.
+
+Exemple classique : échanger le contenu de deux variables `a` et `b`. L'idée naïve est fausse :
+
+```text
+a ← b      // a vaut maintenant l'ancien b
+b ← a      // b reçoit... le nouveau a, donc l'ancien b : l'ancien a est perdu
+```
+
+Il faut une variable temporaire :
+
+```text
+tmp ← a
+a ← b
+b ← tmp
+```
+
+En Python, on écrit simplement `a, b = b, a` : le langage fait la même chose en interne.
+
+### Exemple complet : convertir une durée
+
+Un journal indique qu'une sauvegarde a duré 3725 secondes. On veut l'afficher en heures, minutes, secondes.
+
+```text
+ALGORITHME duree_lisible
+ENTRÉE : s, un entier positif (secondes)
+SORTIE : h, m, r
+  h ← s DIV 3600          // quotient entier
+  reste ← s MOD 3600      // reste de la division
+  m ← reste DIV 60
+  r ← reste MOD 60
+  AFFICHER h, " h ", m, " min ", r, " s"
+FIN
+```
+
+Déroulé avec s = 3725 : h = 3725 DIV 3600 = 1 ; reste = 125 ; m = 125 DIV 60 = 2 ; r = 125 MOD 60 = 5. Résultat : 1 h 2 min 5 s.
+
+En Python, `DIV` s'écrit `//` et `MOD` s'écrit `%`. La fonction `divmod(a, b)` renvoie les deux d'un coup.
+
+### À toi de jouer
+
+1. Une connexion transfère `n` octets. Écris en pseudo-code l'algorithme qui affiche ce volume en Mio et en Kio restants. Rappel : 1 Kio = 1024 octets, 1 Mio = 1024 Kio = 1 048 576 octets. Applique-le à n = 3 500 000.
+2. Que valent `a` et `b` après ces trois lignes, si au départ a = 4 et b = 9 ?
+```text
+a ← a + b
+b ← a - b
+a ← a - b
+```
+3. Repère l'imprécision dans cette instruction d'un technicien : « Si le disque est presque plein, supprimer les vieux journaux. » Réécris-la pour qu'elle soit utilisable par un programme.
+
+### Correction
+
+1. Pseudo-code :
+```text
+mio ← n DIV 1048576
+reste ← n MOD 1048576
+kio ← reste DIV 1024
+AFFICHER mio, " Mio et ", kio, " Kio"
+```
+Avec n = 3 500 000 : mio = 3 (3 × 1 048 576 = 3 145 728) ; reste = 354 272 ; kio = 354 272 DIV 1024 = 345. Résultat : 3 Mio et 345 Kio (les 992 octets restants sont ignorés).
+2. Ligne 1 : a = 13. Ligne 2 : b = 13 - 9 = 4. Ligne 3 : a = 13 - 4 = 9. Les valeurs sont échangées sans variable temporaire. C'est une curiosité : la version avec `tmp` reste plus lisible.
+3. « presque plein » et « vieux » ne sont pas mesurables. Version précise : « Si l'espace utilisé dépasse 90 %, supprimer les fichiers .log du dossier /var/log/appli modifiés il y a plus de 30 jours. »
+
+Erreur classique : écrire l'algorithme directement dans le langage sans avoir fixé les entrées et la sortie. Tu passes alors ton temps à corriger la syntaxe d'une méthode qui est fausse dès le départ.
+"""
+
+    codeblock "python" {
+      title: "Traduction en Python de l'algorithme de conversion de durée"
+      code: """
+def duree_lisible(s):
+    h, reste = divmod(s, 3600)   # quotient et reste en une fois
+    m, r = divmod(reste, 60)
+    return f"{h} h {m} min {r} s"
+
+print(duree_lisible(3725))   # 1 h 2 min 5 s
+print(duree_lisible(59))     # 0 h 0 min 59 s
+print(duree_lisible(0))      # cas limite : 0 h 0 min 0 s
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelle propriété un algorithme doit-il TOUJOURS avoir ?" {
+        - "être écrit en Python"
+        + "se terminer après un nombre fini d'étapes"
+        - "utiliser au moins une boucle"
+        - "tenir en moins de vingt lignes"
+        explanation: "Un algorithme est une suite finie d'instructions qui se termine. Il peut être écrit dans n'importe quel langage ou en pseudo-code, et n'a pas forcément de boucle. Une procédure qui ne s'arrête jamais ne rend aucun résultat."
+      }
+
+      question "En pseudo-code, que signifie l'instruction x ← x + 1 ?" {
+        - "x est égal à x + 1, ce qui est impossible"
+        - "on compare x et x + 1"
+        + "on calcule x + 1 puis on range le résultat dans x"
+        - "on crée une deuxième variable x"
+        explanation: "La flèche est une affectation : la partie droite est calculée avec l'ancienne valeur, puis le résultat remplace le contenu de x. Ce n'est pas une égalité mathématique, d'où la flèche plutôt que le signe égal."
+      }
+
+      question "Au départ a = 3 et b = 8. Après a ← b puis b ← a, que valent a et b ?" {
+        - "a = 8 et b = 3"
+        + "a = 8 et b = 8"
+        - "a = 3 et b = 3"
+        - "a = 3 et b = 8"
+        explanation: "Après a ← b, a vaut 8 et l'ancienne valeur 3 est perdue. b ← a recopie alors 8 dans b. Pour échanger, il faut une variable temporaire, ou en Python l'écriture a, b = b, a."
+      }
+
+      question "Que valent 3725 // 3600 et 3725 % 3600 en Python ?" {
+        - "1,03 et 125"
+        - "1 et 3600"
+        + "1 et 125"
+        - "125 et 1"
+        explanation: "// donne le quotient entier (1) et % le reste de la division (3725 - 3600 = 125). 1,03 serait le résultat de la division réelle /. L'ordre compte : quotient d'abord, reste ensuite."
+      }
+
+      question "Avant d'écrire le traitement d'un algorithme, que faut-il fixer ?" {
+        - "le nom du fichier Python"
+        - "le nombre de lignes du programme"
+        + "les données d'entrée et le résultat attendu en sortie"
+        - "la version de Python utilisée"
+        explanation: "Sans entrées ni sortie clairement définies, on ne sait pas ce que l'algorithme doit faire ni comment vérifier qu'il est correct. Le nom du fichier ou la version du langage viennent bien après."
+      }
+
+      question "Quelle instruction est assez précise pour un algorithme ?" {
+        - "relancer le service s'il est un peu lent"
+        - "vider le cache quand il devient gros"
+        - "bloquer les adresses suspectes"
+        + "bloquer une adresse après 5 échecs de connexion en moins de 10 minutes"
+        explanation: "Seule cette instruction donne des seuils mesurables (5 échecs, 10 minutes). « un peu lent », « gros » et « suspectes » laissent le choix à celui qui exécute : ce n'est pas un algorithme."
+      }
+
+      question "Qu'affiche print(divmod(125, 60)) ?" {
+        + "(2, 5)"
+        - "(5, 2)"
+        - "2.08"
+        - "(2, 0.5)"
+        explanation: "divmod(a, b) renvoie le couple (a // b, a % b). 125 // 60 = 2 et 125 % 60 = 5. L'erreur classique est d'inverser quotient et reste."
+      }
+
+      question "Pourquoi le pseudo-code est-il utile avant de coder ?" {
+        - "parce qu'il s'exécute plus vite que Python"
+        + "parce qu'il permet de réfléchir à la méthode sans se battre avec la syntaxe"
+        - "parce qu'il est imposé par une norme internationale"
+        - "parce qu'il est compilé automatiquement en Python"
+        explanation: "Le pseudo-code ne s'exécute pas et n'a pas de norme unique. Il sert à poser la logique, à la relire et à la faire relire, avant de la traduire dans un langage."
+      }
+
+      question "Un algorithme calcule une moyenne en divisant la somme par le nombre de notes. Quel cas limite faut-il prévoir ?" {
+        - "une note égale à 20"
+        - "une note avec une virgule"
+        + "une liste vide, qui provoquerait une division par zéro"
+        - "une liste de plus de 100 notes"
+        explanation: "Avec zéro note, on divise par 0 : en Python, ZeroDivisionError. Un algorithme correct traite ce cas (message, valeur spéciale). Les autres cas ne posent aucun problème de calcul."
+      }
+
+      question "Avec n = 3 500 000 octets, combien de Mio entiers obtient-on (1 Mio = 1 048 576 octets) ?" {
+        - "3,5"
+        + "3"
+        - "4"
+        - "34"
+        explanation: "3 500 000 // 1 048 576 = 3, car 3 × 1 048 576 = 3 145 728 et 4 × 1 048 576 dépasse. 3,5 est la valeur en millions d'octets (Mo décimaux), pas en Mio."
+      }
+
+      question "Quel type convient à une variable qui indique si un port est ouvert ?" {
+        - "un entier"
+        - "un réel"
+        - "une chaîne de caractères"
+        + "un booléen"
+        explanation: "Un booléen ne prend que deux valeurs, vrai ou faux (True ou False en Python) : c'est exactement la question « ouvert ou non ». Une chaîne « oui »/« non » marche mais oblige à comparer du texte et ouvre la porte aux fautes de frappe."
+      }
+    }
+  }
+
+  module "conditions-boucles" {
+    title: "Chapitre 2 : conditions, boucles et tableau de trace"
+    duration: "40min"
+    content: """
+Trois briques suffisent pour écrire n'importe quel algorithme : la **séquence** (les instructions les unes après les autres), la **condition** (choisir) et la **boucle** (répéter).
+
+### Les conditions
+
+```text
+SI charge > 90 ALORS
+  AFFICHER "alerte"
+SINON SI charge > 70 ALORS
+  AFFICHER "attention"
+SINON
+  AFFICHER "normal"
+FIN SI
+```
+
+L'ordre des tests compte : la première condition vraie gagne. Si tu testes `charge > 70` avant `charge > 90`, une charge de 95 affiche « attention » et l'alerte n'arrive jamais.
+
+Les conditions se combinent avec **ET**, **OU**, **NON** (en Python : `and`, `or`, `not`). Exemple : un port est « bien connu » si `port >= 0 ET port <= 1023`.
+
+### Deux sortes de boucles
+
+• **POUR** : on connaît le nombre de tours à l'avance (parcourir une liste, répéter 10 fois).
+• **TANT QUE** : on répète tant qu'une condition est vraie, sans savoir combien de tours il faudra (attendre une réponse, lire un fichier jusqu'au bout).
+
+Une boucle TANT QUE doit modifier quelque chose qui finira par rendre la condition fausse. Sinon c'est une **boucle infinie** :
+
+```text
+i ← 0
+TANT QUE i < 10 FAIRE
+  AFFICHER i
+FIN TANT QUE        // oubli de i ← i + 1 : la boucle ne s'arrête jamais
+```
+
+### Le tableau de trace
+
+Pour vérifier un algorithme à la main, on note la valeur de chaque variable après chaque tour. C'est la **trace d'exécution**. Exemple : trouver la plus grande valeur d'une liste de temps de réponse (en ms) `[42, 17, 88, 35, 88, 12]`.
+
+```text
+max ← t[0]
+POUR i DE 1 À longueur(t) - 1
+  SI t[i] > max ALORS
+    max ← t[i]
+  FIN SI
+FIN POUR
+```
+
+| i | t[i] | t[i] > max ? | max après le tour |
+|---|---|---|---|
+| (départ) | | | 42 |
+| 1 | 17 | non | 42 |
+| 2 | 88 | oui | 88 |
+| 3 | 35 | non | 88 |
+| 4 | 88 | non (égal) | 88 |
+| 5 | 12 | non | 88 |
+
+Résultat : 88. Note le choix de départ : `max ← t[0]` et pas `max ← 0`. Avec des valeurs toutes négatives (des températures, par exemple), `max ← 0` donnerait un résultat faux.
+
+### Accumulateur et compteur
+
+Deux schémas reviennent sans cesse :
+• le **compteur** : `nb ← 0`, puis `nb ← nb + 1` à chaque élément qui vérifie une condition ;
+• l'**accumulateur** : `total ← 0`, puis `total ← total + valeur` à chaque tour.
+
+Exemple : compter les échecs de connexion dans une liste de codes de retour HTTP et calculer le volume total transféré.
+
+### À toi de jouer
+
+1. Une liste contient les ports trouvés ouverts sur un serveur : `[22, 80, 443, 3306, 8080, 25]`. Écris en pseudo-code puis en Python l'algorithme qui compte les ports « bien connus » (de 0 à 1023).
+2. Fais le tableau de trace de cet algorithme pour n = 13. Que calcule-t-il ?
+```text
+nb ← 0
+TANT QUE n > 0 FAIRE
+  nb ← nb + (n MOD 2)
+  n ← n DIV 2
+FIN TANT QUE
+AFFICHER nb
+```
+3. Cette boucle doit afficher 10, 8, 6, 4, 2, 0. Trouve l'erreur.
+```text
+i ← 10
+TANT QUE i != 1 FAIRE
+  AFFICHER i
+  i ← i - 2
+FIN TANT QUE
+```
+
+### Correction
+
+1. Compteur :
+```text
+nb ← 0
+POUR CHAQUE p DANS ports
+  SI p >= 0 ET p <= 1023 ALORS
+    nb ← nb + 1
+  FIN SI
+FIN POUR
+AFFICHER nb
+```
+En Python : `nb = sum(1 for p in ports if 0 <= p <= 1023)` ou une boucle `for` classique. Résultat : 4 (22, 80, 443, 25).
+2. Trace :
+
+| tour | n MOD 2 | nb | n après |
+|---|---|---|---|
+| départ | | 0 | 13 |
+| 1 | 1 | 1 | 6 |
+| 2 | 0 | 1 | 3 |
+| 3 | 1 | 2 | 1 |
+| 4 | 1 | 3 | 0 |
+
+Affiche 3. L'algorithme compte les bits à 1 dans l'écriture binaire de n (13 = 1101).
+3. i prend les valeurs 10, 8, 6, 4, 2, 0, -2... et ne vaut jamais 1 : boucle infinie. Il faut `TANT QUE i >= 0`. Règle : une condition d'arrêt avec `!=` est fragile ; préfère `<`, `>`, `<=`, `>=`.
+"""
+
+    codeblock "python" {
+      title: "Compteur et accumulateur sur une liste de requêtes"
+      code: """
+# (code HTTP, octets envoyés) pour chaque requête
+requetes = [(200, 5120), (404, 310), (200, 20480), (500, 0), (403, 290)]
+
+echecs = 0          # compteur
+total = 0           # accumulateur
+for code, octets in requetes:
+    if code >= 400:
+        echecs += 1
+    total += octets
+
+print(f"{echecs} échecs sur {len(requetes)} requêtes, {total} octets envoyés")
+# 3 échecs sur 5 requêtes, 26200 octets envoyés
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quand préférer une boucle TANT QUE à une boucle POUR ?" {
+        - "quand on parcourt tous les éléments d'une liste"
+        + "quand on ne connaît pas à l'avance le nombre de tours"
+        - "quand la boucle doit faire exactement 10 tours"
+        - "quand on veut que le programme soit plus rapide"
+        explanation: "La boucle POUR sert quand le nombre de tours est connu (taille d'une liste, compteur). TANT QUE sert quand l'arrêt dépend d'une condition qui évolue : attendre une réponse, lire jusqu'à la fin d'un fichier. La vitesse n'a rien à voir."
+      }
+
+      question "Avec charge = 95, qu'affiche ce code ? SI charge > 70 ALORS « attention » SINON SI charge > 90 ALORS « alerte »" {
+        + "attention"
+        - "alerte"
+        - "attention puis alerte"
+        - "rien"
+        explanation: "La première condition vraie gagne : 95 > 70, donc « attention » s'affiche et la suite n'est pas testée. Il faut tester le seuil le plus élevé en premier."
+      }
+
+      question "Pourquoi initialiser max avec le premier élément de la liste plutôt qu'avec 0 ?" {
+        - "parce que 0 n'est pas un entier"
+        - "parce que c'est plus rapide"
+        + "parce que si toutes les valeurs sont négatives, max resterait à 0, valeur absente de la liste"
+        - "parce que Python interdit d'affecter 0 à max"
+        explanation: "Avec [-5, -2, -9], partir de 0 donne 0, qui n'est pas dans la liste. Partir du premier élément garantit un résultat qui en fait partie. Python n'interdit rien ici ; c'est une erreur de logique."
+      }
+
+      question "Qu'affiche l'algorithme « nb ← 0 ; TANT QUE n > 0 : nb ← nb + n MOD 2 ; n ← n DIV 2 » pour n = 13 ?" {
+        - "13"
+        - "4"
+        + "3"
+        - "1101"
+        explanation: "13 s'écrit 1101 en binaire. La boucle additionne chaque bit de poids faible puis décale : 1 + 0 + 1 + 1 = 3. 4 serait le nombre total de bits, pas le nombre de bits à 1."
+      }
+
+      question "Pourquoi cette boucle ne s'arrête-t-elle jamais ? i ← 0 ; TANT QUE i < 10 : AFFICHER i" {
+        - "parce que i commence à 0"
+        - "parce que la condition devrait être i <= 10"
+        + "parce que i n'est jamais modifié dans la boucle"
+        - "parce qu'il faut une boucle POUR"
+        explanation: "La condition i < 10 reste vraie pour toujours si i ne change pas. Il manque i ← i + 1. Changer < en <= ne corrige rien : la boucle resterait infinie."
+      }
+
+      question "Que vaut total après : total ← 0 ; POUR v DANS [5, 10, 15] : total ← total + v ?" {
+        - "15"
+        - "3"
+        + "30"
+        - "0"
+        explanation: "C'est un accumulateur : 0 + 5 = 5, 5 + 10 = 15, 15 + 15 = 30. 3 est le nombre d'éléments (ce que donnerait un compteur), 15 la dernière valeur."
+      }
+
+      question "Quelle condition Python teste correctement qu'un port est entre 0 et 1023 inclus ?" {
+        - "0 < port < 1023"
+        + "0 <= port <= 1023"
+        - "port >= 0 or port <= 1023"
+        - "port in (0, 1023)"
+        explanation: "0 <= port <= 1023 inclut les deux bornes. 0 < port < 1023 exclut 0 et 1023. Avec or, tous les entiers positifs passent. port in (0, 1023) teste seulement les deux valeurs 0 et 1023."
+      }
+
+      question "Cette boucle doit afficher 10, 8, 6, 4, 2, 0 : i ← 10 ; TANT QUE i != 1 : AFFICHER i ; i ← i - 2. Que se passe-t-il ?" {
+        - "elle affiche 10, 8, 6, 4, 2 puis s'arrête"
+        - "elle n'affiche rien"
+        + "elle ne s'arrête jamais, car i saute la valeur 1"
+        - "elle affiche 10 puis s'arrête"
+        explanation: "i ne prend que des valeurs paires : 10, 8, ..., 0, -2, -4... La condition i != 1 reste vraie pour toujours. Une condition d'arrêt avec >= 0 serait robuste."
+      }
+
+      question "À quoi sert un tableau de trace ?" {
+        - "à mesurer le temps d'exécution d'un programme"
+        + "à suivre à la main la valeur des variables à chaque étape pour vérifier l'algorithme"
+        - "à stocker les données d'entrée"
+        - "à générer automatiquement le code Python"
+        explanation: "La trace note l'état des variables tour par tour. On y voit tout de suite une valeur qui dérive, un tour en trop ou en moins. Ce n'est ni un chronomètre ni un générateur de code."
+      }
+
+      question "Combien de fois s'exécute le corps de : POUR i DE 3 À 7 ?" {
+        - "4 fois"
+        + "5 fois"
+        - "7 fois"
+        - "3 fois"
+        explanation: "i prend les valeurs 3, 4, 5, 6, 7 : 5 tours (7 - 3 + 1). En Python, range(3, 7) s'arrête AVANT 7 et ne fait que 4 tours : il faut range(3, 8). C'est l'erreur de décalage d'un (off-by-one) la plus fréquente."
+      }
+
+      question "Que vaut nb après ce code Python ? nb = 0 ; for code in [200, 404, 200, 500]: if code >= 400: nb += 1" {
+        - "4"
+        - "0"
+        - "1"
+        + "2"
+        explanation: "Seuls 404 et 500 sont supérieurs ou égaux à 400 : le compteur passe à 2. Le compteur n'augmente que quand la condition est vraie, pas à chaque tour."
+      }
+    }
+  }
+
+  module "complexite" {
+    title: "Chapitre 3 : la complexité, ou combien de temps ça va prendre"
+    duration: "40min"
+    content: """
+Deux programmes peuvent donner le même résultat, mais l'un met une seconde et l'autre trois heures quand les données grossissent. La **complexité** mesure comment le nombre d'opérations augmente quand la taille de l'entrée, notée **n**, augmente.
+
+On ne mesure pas en secondes (cela dépend de la machine), mais en **nombre d'opérations élémentaires** : une comparaison, une affectation, un calcul, un accès à une case de liste.
+
+### Compter les opérations
+
+```text
+total ← 0                      // 1 opération
+POUR i DE 0 À n - 1            // n tours
+  total ← total + t[i]         // 2 opérations par tour (addition, affectation)
+FIN POUR
+```
+
+Environ 2n + 1 opérations. Si n double, le travail double : le temps est **proportionnel à n**.
+
+Deux boucles imbriquées :
+
+```text
+POUR i DE 0 À n - 1
+  POUR j DE 0 À n - 1
+    comparer t[i] et t[j]
+  FIN POUR
+FIN POUR
+```
+
+n × n = n² comparaisons. Si n double, le travail est multiplié par **4**.
+
+Une boucle qui **divise par 2** à chaque tour :
+
+```text
+TANT QUE n > 1 FAIRE
+  n ← n DIV 2
+FIN TANT QUE
+```
+
+Pour n = 1024, il faut 10 tours (1024, 512, ..., 2, 1). C'est le **logarithme en base 2** : log2(1024) = 10, car 2^10 = 1024. Pour n = 1 000 000, environ 20 tours seulement.
+
+### La notation O (grand O)
+
+On ne garde que le terme qui grandit le plus vite, et on enlève les constantes multiplicatives :
+• 2n + 1 devient **O(n)** ;
+• 3n² + 5n + 2 devient **O(n²)** ;
+• 7 devient **O(1)** (constant : ne dépend pas de n).
+
+Pourquoi ? Pour n = 1 000 000, 3n² vaut 3 000 milliards, tandis que 5n vaut 5 millions : le second terme est négligeable. La notation O décrit l'**ordre de grandeur** quand n devient grand.
+
+| Notation | Nom | n = 10 | n = 1 000 | n = 1 000 000 | Exemple |
+|---|---|---|---|---|---|
+| O(1) | constant | 1 | 1 | 1 | lire t[5], accès à un dictionnaire |
+| O(log n) | logarithmique | ~3 | ~10 | ~20 | recherche dichotomique |
+| O(n) | linéaire | 10 | 1 000 | 1 000 000 | parcourir une liste |
+| O(n log n) | quasi linéaire | ~33 | ~10 000 | ~20 000 000 | tri fusion, sorted() |
+| O(n²) | quadratique | 100 | 1 000 000 | 10^12 | deux boucles imbriquées |
+| O(2^n) | exponentiel | 1 024 | inutilisable | inutilisable | tester toutes les combinaisons |
+
+À un milliard d'opérations simples par seconde (ordre de grandeur d'un processeur actuel), 10^12 opérations prennent environ 17 minutes. Un algorithme en O(n log n) traite le même million d'éléments en une fraction de seconde.
+
+### Meilleur cas, pire cas
+
+Chercher une adresse dans une liste de n adresses : si elle est en première position, 1 comparaison (meilleur cas) ; si elle est absente, n comparaisons (pire cas). Sauf mention contraire, on donne la complexité **dans le pire cas** : c'est la garantie.
+
+### Exemple : détecter un doublon
+
+On veut savoir si une liste d'adresses MAC contient un doublon.
+
+Version naïve : comparer chaque paire. Deux boucles, environ n²/2 comparaisons : **O(n²)**.
+
+Version avec un ensemble (set) : on parcourt une fois et on vérifie si l'adresse a déjà été vue. La documentation de Python indique qu'un test `x in s` sur un set coûte O(1) en moyenne. Total : **O(n)**.
+
+Pour 100 000 adresses : environ 5 milliards de comparaisons d'un côté, 100 000 opérations de l'autre.
+
+### Ce que coûtent les opérations Python courantes
+
+D'après la documentation officielle (complexité en moyenne) :
+
+| Opération | Coût |
+|---|---|
+| `liste.append(x)` | O(1) (amorti) |
+| `liste[i]` | O(1) |
+| `x in liste` | O(n) |
+| `liste.pop(0)`, `liste.insert(0, x)` | O(n) : tous les éléments sont décalés |
+| `x in ensemble`, `dico[cle]` | O(1) en moyenne |
+| `liste.sort()`, `sorted(liste)` | O(n log n) |
+
+Piège fréquent : écrire `if x in liste` dans une boucle. Chaque test coûte O(n), la boucle complète devient O(n²) sans qu'aucune boucle imbriquée ne soit visible.
+
+### À toi de jouer
+
+1. Donne la complexité de chaque fragment :
+```text
+a)  POUR i DE 0 À n - 1 : AFFICHER t[i]
+    POUR j DE 0 À n - 1 : AFFICHER t[j]
+b)  POUR i DE 0 À n - 1
+      POUR j DE i + 1 À n - 1 : comparer t[i] et t[j]
+c)  i ← 1
+    TANT QUE i < n : i ← i × 2
+d)  AFFICHER t[0] + t[n - 1]
+```
+2. Un programme en O(n²) traite 1 000 lignes de journal en 2 secondes. Combien de temps environ pour 10 000 lignes ?
+3. Ce code vérifie quelles adresses d'une liste `connexions` (n éléments) sont dans une liste noire `bannies` (m éléments). Donne sa complexité et propose une amélioration.
+```python
+for ip in connexions:
+    if ip in bannies:
+        print("bloquer", ip)
+```
+
+### Correction
+
+1. a) Deux boucles **l'une après l'autre** : n + n = 2n, soit **O(n)**. b) Boucles imbriquées : (n-1) + (n-2) + ... + 1 = n(n-1)/2, soit **O(n²)**. c) i double à chaque tour : **O(log n)**. d) Deux accès et une addition, quelle que soit la taille : **O(1)**.
+2. n est multiplié par 10, donc n² par 100 : environ 200 secondes, un peu plus de 3 minutes.
+3. Chaque `ip in bannies` parcourt la liste : O(m) par test, donc **O(n × m)**. Convertis d'abord la liste noire en ensemble : `bannies = set(bannies)` coûte O(m), puis chaque test coûte O(1) en moyenne. Total **O(n + m)**.
+
+Erreur classique : croire que deux boucles signifient forcément O(n²). Deux boucles successives restent en O(n) ; ce sont les boucles **imbriquées** qui multiplient.
+"""
+
+    codeblock "python" {
+      title: "Mesurer la différence entre O(n²) et O(n) sur une recherche de doublons"
+      code: """
+import random
+import time
+
+def doublon_naif(t):            # O(n²)
+    for i in range(len(t)):
+        for j in range(i + 1, len(t)):
+            if t[i] == t[j]:
+                return True
+    return False
+
+def doublon_set(t):             # O(n) en moyenne
+    vus = set()
+    for x in t:
+        if x in vus:
+            return True
+        vus.add(x)
+    return False
+
+t = random.sample(range(10_000_000), 5000)   # 5000 valeurs toutes différentes : pire cas
+for f in (doublon_naif, doublon_set):
+    debut = time.perf_counter()
+    f(t)
+    print(f.__name__, round(time.perf_counter() - debut, 4), "s")
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelle est la complexité de deux boucles POUR de n tours placées l'une APRÈS l'autre ?" {
+        + "O(n)"
+        - "O(n²)"
+        - "O(2^n)"
+        - "O(log n)"
+        explanation: "Les boucles successives s'additionnent : n + n = 2n, et on enlève la constante 2 : O(n). Ce sont les boucles imbriquées qui se multiplient et donnent O(n²)."
+      }
+
+      question "Comment s'écrit 4n² + 100n + 50 en notation O ?" {
+        - "O(4n²)"
+        - "O(n² + n)"
+        + "O(n²)"
+        - "O(100n)"
+        explanation: "On garde le terme qui grandit le plus vite (n²) et on enlève la constante multiplicative (4). Pour n grand, 100n et 50 deviennent négligeables devant 4n²."
+      }
+
+      question "Combien de tours fait la boucle « TANT QUE n > 1 : n ← n DIV 2 » pour n = 1024 ?" {
+        - "512"
+        - "1024"
+        + "10"
+        - "32"
+        explanation: "1024 = 2^10. Chaque tour divise par 2 : 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, puis n vaut 1 et la boucle s'arrête : 10 tours, soit log2(1024)."
+      }
+
+      question "Un programme en O(n²) prend 3 secondes pour n = 1 000. Combien environ pour n = 2 000 ?" {
+        - "6 secondes"
+        + "12 secondes"
+        - "9 secondes"
+        - "3 secondes"
+        explanation: "n double, donc n² est multiplié par 2² = 4 : 3 × 4 = 12 secondes. 6 secondes serait le cas d'un algorithme en O(n)."
+      }
+
+      question "Que coûte un test « x in liste » sur une liste Python de n éléments ?" {
+        - "O(1)"
+        - "O(log n)"
+        + "O(n)"
+        - "O(n²)"
+        explanation: "Python parcourt la liste élément par élément jusqu'à trouver x : c'est une recherche linéaire, O(n). Sur un set ou un dictionnaire, le même test coûte O(1) en moyenne."
+      }
+
+      question "Pourquoi liste.pop(0) est-il coûteux sur une grande liste Python ?" {
+        - "parce qu'il trie la liste"
+        - "parce qu'il copie la liste dans un fichier"
+        + "parce que tous les éléments suivants doivent être décalés d'une case"
+        - "parce qu'il parcourt la liste deux fois"
+        explanation: "Retirer le premier élément oblige à décaler les n - 1 autres : O(n). Retirer le dernier (pop()) est en O(1). Pour retirer souvent au début, on utilise collections.deque."
+      }
+
+      question "Quelle complexité correspond à « essayer toutes les combinaisons possibles de n interrupteurs » ?" {
+        - "O(n)"
+        - "O(n²)"
+        - "O(n log n)"
+        + "O(2^n)"
+        explanation: "Chaque interrupteur a 2 états : 2 × 2 × ... × 2 = 2^n combinaisons. Avec 50 interrupteurs, cela dépasse le million de milliards : c'est inutilisable dès que n grandit."
+      }
+
+      question "Pourquoi exprime-t-on la complexité en nombre d'opérations et non en secondes ?" {
+        + "parce que le temps en secondes dépend de la machine, alors que le nombre d'opérations dépend seulement de l'algorithme"
+        - "parce que Python ne sait pas mesurer le temps"
+        - "parce que les secondes ne sont pas une unité informatique"
+        - "parce que tous les ordinateurs ont la même vitesse"
+        explanation: "Le même programme est plus rapide sur un serveur récent que sur un vieux portable. Compter les opérations permet de comparer deux algorithmes indépendamment du matériel. Python sait mesurer le temps (module time)."
+      }
+
+      question "Une boucle sur n connexions contient « if ip in bannies » où bannies est une liste de m adresses. Quelle est la complexité ?" {
+        - "O(n)"
+        - "O(n + m)"
+        + "O(n × m)"
+        - "O(1)"
+        explanation: "Chaque test in sur une liste coûte O(m), répété n fois : O(n × m). En transformant bannies en set, chaque test passe à O(1) en moyenne et le total à O(n + m)."
+      }
+
+      question "Que décrit la complexité « dans le pire cas » d'une recherche dans une liste ?" {
+        - "le temps quand l'élément est en première position"
+        - "le temps moyen sur toutes les recherches"
+        + "le nombre maximal d'opérations, par exemple quand l'élément est absent"
+        - "le temps quand la liste est vide"
+        explanation: "Le pire cas donne une garantie : l'algorithme ne fera jamais plus que cela. Pour une recherche linéaire, c'est l'élément absent ou en dernière position : n comparaisons."
+      }
+
+      question "Quelle opération Python a un coût constant, O(1), en moyenne ?" {
+        - "trier une liste avec sorted()"
+        + "lire la valeur associée à une clé dans un dictionnaire"
+        - "tester si un élément est dans une liste"
+        - "insérer un élément en tête de liste"
+        explanation: "Le dictionnaire est une table de hachage : l'accès par clé est en O(1) en moyenne. sorted() est en O(n log n), in sur une liste et insert(0, x) sont en O(n)."
+      }
+    }
+  }
+
+  module "recherche" {
+    title: "Chapitre 4 : recherche linéaire et recherche dichotomique"
+    duration: "35min"
+    content: """
+Chercher une valeur est l'opération la plus courante en informatique : un utilisateur dans un annuaire, une adresse dans une table, une ligne dans un journal. Deux méthodes de base existent.
+
+### La recherche linéaire (ou séquentielle)
+
+On regarde les éléments un par un, du début à la fin, jusqu'à trouver la valeur.
+
+```text
+FONCTION recherche_lineaire(t, x)
+  POUR i DE 0 À longueur(t) - 1
+    SI t[i] = x ALORS
+      RENVOYER i
+    FIN SI
+  FIN POUR
+  RENVOYER -1        // valeur absente
+FIN
+```
+
+• Fonctionne sur **n'importe quelle liste**, triée ou non.
+• Pire cas : n comparaisons, **O(n)**.
+
+### La recherche dichotomique (binary search)
+
+Si la liste est **triée**, on peut faire beaucoup mieux. C'est la méthode du jeu « plus grand, plus petit » : on regarde l'élément du milieu, puis on élimine la moitié qui ne peut pas contenir la valeur.
+
+```text
+FONCTION recherche_dicho(t, x)        // t est trié par ordre croissant
+  g ← 0
+  d ← longueur(t) - 1
+  TANT QUE g <= d FAIRE
+    m ← (g + d) DIV 2
+    SI t[m] = x ALORS
+      RENVOYER m
+    SINON SI t[m] < x ALORS
+      g ← m + 1          // x est à droite
+    SINON
+      d ← m - 1          // x est à gauche
+    FIN SI
+  FIN TANT QUE
+  RENVOYER -1
+FIN
+```
+
+Déroulé : chercher 23 dans `[2, 5, 8, 12, 16, 23, 38, 56, 72, 91]` (indices 0 à 9).
+
+| étape | g | d | m | t[m] | décision |
+|---|---|---|---|---|---|
+| 1 | 0 | 9 | 4 | 16 | 16 < 23, g ← 5 |
+| 2 | 5 | 9 | 7 | 56 | 56 > 23, d ← 6 |
+| 3 | 5 | 6 | 5 | 23 | trouvé, indice 5 |
+
+3 comparaisons au lieu de 6 avec la recherche linéaire.
+
+### Pourquoi c'est si rapide
+
+À chaque étape, la zone de recherche est divisée par 2. Le nombre d'étapes dans le pire cas est donc d'environ **log2(n)**, soit **O(log n)** :
+
+| n | recherche linéaire (pire cas) | dichotomie (pire cas) |
+|---|---|---|
+| 1 000 | 1 000 | 10 |
+| 1 000 000 | 1 000 000 | 20 |
+| 1 000 000 000 | 1 000 000 000 | 30 |
+
+### Les pièges de la dichotomie
+
+• **La liste doit être triée.** Sur une liste non triée, l'algorithme renvoie des résultats faux sans aucun message d'erreur.
+• **Les bornes** : `g <= d` (et non `g < d`), sinon le dernier élément possible n'est jamais testé. `g ← m + 1` et `d ← m - 1` (et non `g ← m`), sinon la boucle peut tourner indéfiniment.
+• **Le coût du tri** : trier coûte O(n log n). Pour une seule recherche, la recherche linéaire en O(n) reste moins chère. La dichotomie est rentable quand on fait **beaucoup** de recherches dans la même liste triée.
+
+En Python, le module standard `bisect` fournit la recherche dichotomique : `bisect.bisect_left(t, x)` renvoie la position où `x` se trouve ou devrait être inséré pour garder la liste triée.
+
+### À toi de jouer
+
+1. Déroule la recherche dichotomique de 40 dans la même liste `[2, 5, 8, 12, 16, 23, 38, 56, 72, 91]`. Combien d'étapes ? Que renvoie l'algorithme ?
+2. Une liste triée contient les 65 536 adresses d'un réseau /16. Combien d'étapes au maximum pour trouver une adresse par dichotomie ?
+3. Écris en Python la fonction `recherche_dicho(t, x)` et teste-la sur les deux exemples.
+
+### Correction
+
+1. Étape 1 : g = 0, d = 9, m = 4, t[4] = 16 < 40, g ← 5. Étape 2 : g = 5, d = 9, m = 7, t[7] = 56 > 40, d ← 6. Étape 3 : g = 5, d = 6, m = 5, t[5] = 23 < 40, g ← 6. Étape 4 : g = 6, d = 6, m = 6, t[6] = 38 < 40, g ← 7. Maintenant g = 7 > d = 6 : la boucle s'arrête. **4 étapes**, renvoie **-1** (absent).
+2. 65 536 = 2^16 : il faut au plus **17** comparaisons (16 divisions par 2 pour arriver à un seul élément, plus la comparaison finale). Retiens l'ordre de grandeur : environ 16, contre 65 536 en linéaire.
+3. Voir le code ci-dessous. `recherche_dicho(t, 23)` renvoie 5, `recherche_dicho(t, 40)` renvoie -1.
+"""
+
+    codeblock "python" {
+      title: "Recherche dichotomique écrite à la main, puis avec le module bisect"
+      code: """
+import bisect
+
+def recherche_dicho(t, x):
+    g, d = 0, len(t) - 1
+    while g <= d:
+        m = (g + d) // 2
+        if t[m] == x:
+            return m
+        if t[m] < x:
+            g = m + 1
+        else:
+            d = m - 1
+    return -1
+
+t = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]
+print(recherche_dicho(t, 23))   # 5
+print(recherche_dicho(t, 40))   # -1
+
+# Avec la bibliothèque standard
+i = bisect.bisect_left(t, 23)
+print(i < len(t) and t[i] == 23)   # True : 23 est présent à l'indice i
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelle condition est indispensable pour utiliser une recherche dichotomique ?" {
+        - "la liste doit contenir des nombres pairs"
+        + "la liste doit être triée"
+        - "la liste doit avoir une taille qui est une puissance de 2"
+        - "la liste doit contenir moins de 1000 éléments"
+        explanation: "La dichotomie élimine une moitié en comparant avec le milieu : cela n'a de sens que si les éléments sont rangés dans l'ordre. Sur une liste non triée, elle renvoie des résultats faux sans signaler d'erreur. La taille peut être quelconque."
+      }
+
+      question "Combien de comparaisons au maximum pour une recherche linéaire dans une liste de 5 000 éléments ?" {
+        - "13"
+        - "2 500"
+        + "5 000"
+        - "25 000 000"
+        explanation: "Dans le pire cas (élément absent ou en dernier), la recherche linéaire regarde chaque élément : 5 000 comparaisons. 13 correspond à la dichotomie, 2 500 à un cas moyen."
+      }
+
+      question "Environ combien d'étapes faut-il à une recherche dichotomique dans une liste triée d'un million d'éléments ?" {
+        - "1 000"
+        - "500 000"
+        + "20"
+        - "100"
+        explanation: "2^20 = 1 048 576, donc environ 20 divisions par 2 suffisent pour réduire un million d'éléments à un seul. C'est O(log n)."
+      }
+
+      question "Dans la liste [2, 5, 8, 12, 16, 23, 38, 56, 72, 91], quel élément la dichotomie regarde-t-elle en premier ?" {
+        - "2"
+        - "23"
+        + "16"
+        - "91"
+        explanation: "g = 0, d = 9, m = (0 + 9) // 2 = 4, et t[4] = 16. La division entière arrondit vers le bas : le milieu est l'indice 4, pas 5."
+      }
+
+      question "Dans la recherche dichotomique, t[m] < x. Quelle mise à jour est correcte ?" {
+        - "g ← m"
+        + "g ← m + 1"
+        - "d ← m - 1"
+        - "d ← m"
+        explanation: "x est plus grand que t[m], donc il est à droite de m, et t[m] a déjà été testé : la nouvelle borne gauche est m + 1. Écrire g ← m peut bloquer la boucle sur le même milieu."
+      }
+
+      question "Que se passe-t-il si on écrit TANT QUE g < d au lieu de g <= d ?" {
+        - "l'algorithme devient plus rapide sans conséquence"
+        - "la boucle ne s'arrête jamais"
+        + "quand il ne reste qu'un élément (g = d), il n'est pas testé et on peut le manquer"
+        - "Python affiche une erreur de syntaxe"
+        explanation: "Quand g = d, il reste exactement un candidat. Avec g < d, la boucle s'arrête avant de le comparer : chercher une valeur présente peut renvoyer -1. C'est une erreur de logique, pas de syntaxe."
+      }
+
+      question "Tu dois chercher UNE seule fois une valeur dans une liste NON triée de n éléments. Quelle méthode est la moins coûteuse ?" {
+        + "la recherche linéaire, en O(n)"
+        - "trier puis faire une dichotomie"
+        - "la dichotomie directement sur la liste non triée"
+        - "trier deux fois puis faire une dichotomie"
+        explanation: "Trier coûte O(n log n), plus que la recherche linéaire O(n). La dichotomie sur une liste non triée donne des résultats faux. Trier vaut le coup seulement si on fait de nombreuses recherches ensuite."
+      }
+
+      question "Que renvoie bisect.bisect_left([10, 20, 30, 40], 30) ?" {
+        - "30"
+        - "3"
+        + "2"
+        - "True"
+        explanation: "bisect_left renvoie un indice : celui où 30 se trouve, ou devrait être inséré pour garder l'ordre. 30 est à l'indice 2. Il ne renvoie ni la valeur ni un booléen."
+      }
+
+      question "Que renvoie la recherche dichotomique de 40 dans [2, 5, 8, 12, 16, 23, 38, 56, 72, 91] ?" {
+        - "6, l'indice de 38"
+        - "7, l'indice de 56"
+        + "-1, car 40 est absent"
+        - "une erreur IndexError"
+        explanation: "Après les étapes m = 4, 7, 5 puis 6, on obtient g = 7 > d = 6 : la boucle s'arrête et l'algorithme renvoie -1. 38 et 56 encadrent 40 mais ne sont pas 40."
+      }
+
+      question "Une liste triée de 64 éléments (2^6). Combien de comparaisons au maximum par dichotomie ?" {
+        - "6"
+        + "7"
+        - "32"
+        - "64"
+        explanation: "Il faut 6 divisions par 2 pour passer de 64 à 1 candidat, puis une comparaison finale avec ce dernier : 7 au maximum (partie entière de log2(n), plus 1). 6 est l'ordre de grandeur, 64 la recherche linéaire."
+      }
+
+      question "Quelle est la complexité de la recherche dichotomique ?" {
+        - "O(1)"
+        + "O(log n)"
+        - "O(n)"
+        - "O(n log n)"
+        explanation: "La zone de recherche est divisée par 2 à chaque étape : le nombre d'étapes est proportionnel à log2(n). O(n log n) est la complexité d'un bon tri, O(n) celle de la recherche linéaire."
+      }
+    }
+  }
+
+  module "tris" {
+    title: "Chapitre 5 : trier, par sélection, par insertion et par fusion"
+    duration: "40min"
+    content: """
+Trier sert partout : afficher des machines par adresse, classer des alertes par gravité, préparer une recherche dichotomique. Python trie très bien tout seul, mais connaître trois tris classiques t'apprend à raisonner sur les boucles, les invariants et la complexité. Ce sont aussi des questions d'examen et d'entretien.
+
+### Le tri par sélection
+
+Idée : on cherche le plus petit élément et on le met en première position, puis le plus petit du reste en deuxième position, et ainsi de suite.
+
+```text
+POUR i DE 0 À n - 2
+  imin ← i
+  POUR j DE i + 1 À n - 1
+    SI t[j] < t[imin] ALORS imin ← j
+  FIN POUR
+  échanger t[i] et t[imin]
+FIN POUR
+```
+
+Déroulé sur `[29, 10, 14, 37, 13]` :
+
+| passage | minimum du reste | liste après échange |
+|---|---|---|
+| i = 0 | 10 | [10, 29, 14, 37, 13] |
+| i = 1 | 13 | [10, 13, 14, 37, 29] |
+| i = 2 | 14 (déjà en place) | [10, 13, 14, 37, 29] |
+| i = 3 | 29 | [10, 13, 14, 29, 37] |
+
+Comparaisons : 4 + 3 + 2 + 1 = 10, soit n(n-1)/2. Le tri par sélection fait **toujours** ce nombre de comparaisons, même sur une liste déjà triée : **O(n²)** dans tous les cas.
+
+### Le tri par insertion
+
+Idée : comme quand on range des cartes dans sa main. On prend les éléments un par un et on insère chacun à sa place dans la partie déjà triée, à gauche.
+
+```text
+POUR i DE 1 À n - 1
+  cle ← t[i]
+  j ← i - 1
+  TANT QUE j >= 0 ET t[j] > cle FAIRE
+    t[j + 1] ← t[j]       // on décale vers la droite
+    j ← j - 1
+  FIN TANT QUE
+  t[j + 1] ← cle
+FIN POUR
+```
+
+Déroulé sur `[5, 2, 4, 6, 1, 3]` :
+
+| i | clé | liste après insertion |
+|---|---|---|
+| 1 | 2 | [2, 5, 4, 6, 1, 3] |
+| 2 | 4 | [2, 4, 5, 6, 1, 3] |
+| 3 | 6 | [2, 4, 5, 6, 1, 3] |
+| 4 | 1 | [1, 2, 4, 5, 6, 3] |
+| 5 | 3 | [1, 2, 3, 4, 5, 6] |
+
+• Pire cas (liste triée à l'envers) : chaque élément remonte jusqu'au début, **O(n²)**.
+• Meilleur cas (liste déjà triée) : une seule comparaison par élément, **O(n)**.
+
+Le tri par insertion est donc efficace sur une liste **presque triée**, par exemple un journal où quelques lignes arrivent en retard.
+
+### Le tri fusion (merge sort)
+
+Idée : « diviser pour régner ».
+1. On coupe la liste en deux moitiés.
+2. On trie chaque moitié (en appliquant la même méthode, c'est de la récursivité, chapitre 6).
+3. On **fusionne** les deux moitiés triées : on compare leurs premiers éléments et on prend le plus petit, jusqu'à épuisement.
+
+Une liste d'un seul élément est déjà triée : c'est là que le découpage s'arrête.
+
+```text
+[38, 27, 43, 3, 9, 82, 10]
+découpage : [38, 27, 43] [3, 9, 82, 10]
+            [38] [27, 43]  [3, 9] [82, 10]
+fusions :   [27, 38, 43]   [3, 9, 10, 82]
+résultat :  [3, 9, 10, 27, 38, 43, 82]
+```
+
+Il y a environ log2(n) niveaux de découpage, et chaque niveau fusionne n éléments en tout : **O(n log n)** dans tous les cas. En contrepartie, la fusion utilise une liste supplémentaire de taille n.
+
+### Stabilité
+
+Un tri est **stable** s'il garde l'ordre d'origine des éléments égaux. Exemple : des alertes déjà rangées par heure, que tu tries ensuite par gravité ; avec un tri stable, les alertes de même gravité restent dans l'ordre chronologique. Le tri par insertion et le tri fusion (en prenant à gauche en cas d'égalité, `<=`) sont stables ; le tri par sélection classique ne l'est pas.
+
+### Et en Python ?
+
+`sorted(liste)` renvoie une nouvelle liste triée ; `liste.sort()` trie sur place. La documentation de Python garantit que ces tris sont **stables** et en O(n log n). Le paramètre `key` indique sur quoi trier, et `reverse=True` inverse l'ordre. En pratique, utilise toujours `sorted` : les tris écrits à la main servent à apprendre.
+
+### À toi de jouer
+
+1. Déroule le tri par sélection sur `[64, 25, 12, 22, 11]`. Donne la liste après chaque passage et le nombre total de comparaisons.
+2. Le tri par insertion reçoit `[1, 2, 3, 4, 5, 6, 7, 8]`. Combien de comparaisons fait-il ? Et le tri par sélection ?
+3. Fusionne à la main `[3, 27, 38, 43]` et `[9, 10, 82]` en notant chaque comparaison.
+4. Une liste de machines `[("srv-web", 3), ("pc-12", 1), ("srv-bdd", 3), ("pc-04", 2)]` (nom, priorité) doit être triée par priorité décroissante, puis par nom. Écris l'appel à `sorted`.
+
+### Correction
+
+1. Passage 1 : minimum 11, échange avec 64 : [11, 25, 12, 22, 64]. Passage 2 : minimum 12 : [11, 12, 25, 22, 64]. Passage 3 : minimum 22 : [11, 12, 22, 25, 64]. Passage 4 : minimum 25, déjà en place. Comparaisons : 4 + 3 + 2 + 1 = **10**.
+2. Insertion : 7 comparaisons (une par élément à partir du deuxième, aucun décalage). Sélection : toujours 8 × 7 / 2 = **28**.
+3. 3 contre 9 : on prend 3. 27 contre 9 : 9. 27 contre 10 : 10. 27 contre 82 : 27. 38 contre 82 : 38. 43 contre 82 : 43. La première liste est vide, on recopie 82. Résultat : [3, 9, 10, 27, 38, 43, 82], en 6 comparaisons.
+4. `sorted(machines, key=lambda m: (-m[1], m[0]))` donne `[("srv-bdd", 3), ("srv-web", 3), ("pc-04", 2), ("pc-12", 1)]`. Le signe moins inverse l'ordre de la priorité seulement. Autre méthode, grâce à la stabilité : trier d'abord par nom, puis par priorité avec `reverse=True`.
+"""
+
+    codeblock "python" {
+      title: "Tris par sélection, insertion et fusion, comparés à sorted()"
+      code: """
+def tri_selection(t):
+    t = t[:]                      # copie : on ne modifie pas la liste reçue
+    for i in range(len(t) - 1):
+        imin = i
+        for j in range(i + 1, len(t)):
+            if t[j] < t[imin]:
+                imin = j
+        t[i], t[imin] = t[imin], t[i]
+    return t
+
+def tri_insertion(t):
+    t = t[:]
+    for i in range(1, len(t)):
+        cle = t[i]
+        j = i - 1
+        while j >= 0 and t[j] > cle:
+            t[j + 1] = t[j]
+            j -= 1
+        t[j + 1] = cle
+    return t
+
+def fusionner(a, b):
+    res, i, j = [], 0, 0
+    while i < len(a) and j < len(b):
+        if a[i] <= b[j]:          # <= garde le tri stable
+            res.append(a[i]); i += 1
+        else:
+            res.append(b[j]); j += 1
+    return res + a[i:] + b[j:]
+
+def tri_fusion(t):
+    if len(t) <= 1:
+        return t
+    m = len(t) // 2
+    return fusionner(tri_fusion(t[:m]), tri_fusion(t[m:]))
+
+donnees = [38, 27, 43, 3, 9, 82, 10]
+for f in (tri_selection, tri_insertion, tri_fusion, sorted):
+    print(f.__name__, f(donnees))
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quel est le principe du tri par sélection ?" {
+        + "chercher le plus petit élément du reste et le placer à la position courante"
+        - "insérer chaque élément à sa place dans la partie déjà triée"
+        - "couper la liste en deux et fusionner les moitiés triées"
+        - "échanger deux voisins tant qu'ils sont mal rangés"
+        explanation: "La sélection choisit le minimum de la partie non triée à chaque passage. L'insertion range chaque nouvel élément dans la partie triée ; la fusion coupe et fusionne ; échanger les voisins est le tri à bulles."
+      }
+
+      question "Combien de comparaisons fait le tri par sélection sur une liste de 6 éléments ?" {
+        - "6"
+        - "36"
+        + "15"
+        - "5"
+        explanation: "5 + 4 + 3 + 2 + 1 = 15, soit n(n-1)/2 avec n = 6. Le tri par sélection fait ce nombre de comparaisons quel que soit l'ordre de départ."
+      }
+
+      question "Sur une liste déjà triée de n éléments, quelle est la complexité du tri par insertion ?" {
+        + "O(n)"
+        - "O(n²)"
+        - "O(log n)"
+        - "O(n log n)"
+        explanation: "Chaque élément est comparé une fois à son voisin de gauche, qui est déjà plus petit : aucune remontée. n - 1 comparaisons, O(n). C'est pour cela que l'insertion est intéressante sur des données presque triées."
+      }
+
+      question "Quelle est la complexité du tri fusion dans le pire cas ?" {
+        - "O(n)"
+        - "O(n²)"
+        + "O(n log n)"
+        - "O(log n)"
+        explanation: "Il y a environ log2(n) niveaux de découpage et chaque niveau fusionne n éléments au total : O(n log n), quel que soit l'ordre de départ."
+      }
+
+      question "Liste [29, 10, 14, 37, 13] : que devient-elle après le PREMIER passage du tri par sélection ?" {
+        - "[10, 13, 14, 29, 37]"
+        + "[10, 29, 14, 37, 13]"
+        - "[10, 29, 14, 13, 37]"
+        - "[29, 10, 14, 37, 13]"
+        explanation: "Le minimum est 10 ; on l'échange avec le premier élément 29. Le reste ne bouge pas. [10, 13, 14, 29, 37] est le résultat final, après quatre passages."
+      }
+
+      question "Que signifie « un tri stable » ?" {
+        - "il ne plante jamais"
+        - "il a toujours la même durée"
+        + "il garde l'ordre d'origine des éléments considérés comme égaux"
+        - "il ne modifie pas la liste d'origine"
+        explanation: "Stable veut dire que deux éléments de même clé restent dans leur ordre initial. Utile pour trier en plusieurs fois (par heure, puis par gravité). sorted() de Python est stable."
+      }
+
+      question "Quel inconvénient a le tri fusion par rapport au tri par insertion ?" {
+        - "il est plus lent sur les grandes listes"
+        + "il a besoin d'une mémoire supplémentaire proportionnelle à n pour fusionner"
+        - "il ne fonctionne que sur des nombres"
+        - "il n'est pas stable"
+        explanation: "La fusion construit une nouvelle liste de taille n. L'insertion trie sur place. Sur les grandes listes, le tri fusion est au contraire bien plus rapide (O(n log n) contre O(n²))."
+      }
+
+      question "Quelle différence entre sorted(t) et t.sort() en Python ?" {
+        - "sorted est stable, sort ne l'est pas"
+        - "sort est en O(n log n), sorted en O(n²)"
+        + "sorted renvoie une nouvelle liste, sort modifie t sur place et renvoie None"
+        - "sort fonctionne sur tous les itérables, sorted seulement sur les listes"
+        explanation: "Les deux utilisent le même algorithme, stable et en O(n log n). sorted accepte n'importe quel itérable et renvoie une nouvelle liste ; t.sort() trie la liste elle-même. Écrire t = t.sort() met None dans t."
+      }
+
+      question "Comment trier une liste de tuples (nom, priorité) par priorité décroissante ?" {
+        - "sorted(t, key=lambda m: m[0], reverse=True)"
+        + "sorted(t, key=lambda m: m[1], reverse=True)"
+        - "sorted(t, reverse=1)"
+        - "sorted(t[1], reverse=True)"
+        explanation: "key=lambda m: m[1] trie sur le deuxième élément (la priorité), reverse=True inverse l'ordre. m[0] trierait sur le nom ; sorted(t[1]) trierait seulement le deuxième tuple."
+      }
+
+      question "Pendant la fusion de [3, 27] et [9, 10], quel élément est placé en DEUXIÈME position ?" {
+        - "3"
+        - "27"
+        + "9"
+        - "10"
+        explanation: "On compare les premiers : 3 contre 9, on prend 3. Puis 27 contre 9, on prend 9. Ensuite 10, puis 27. Résultat [3, 9, 10, 27]."
+      }
+
+      question "Pourquoi le tri fusion écrit-il « if a[i] <= b[j] » plutôt que « < » ?" {
+        - "pour aller plus vite"
+        - "pour éviter une boucle infinie"
+        + "pour prendre l'élément de gauche en cas d'égalité et rester stable"
+        - "parce que < provoque une erreur en Python"
+        explanation: "En cas d'égalité, prendre l'élément de la moitié gauche conserve l'ordre d'origine : le tri reste stable. Avec <, le tri reste correct mais n'est plus stable."
+      }
+
+      question "Le tri par insertion reçoit une liste triée à l'envers de 10 éléments. Combien de décalages fait-il en tout ?" {
+        - "10"
+        - "9"
+        + "45"
+        - "100"
+        explanation: "Le 2e élément remonte d'une place, le 3e de deux, ..., le 10e de neuf : 1 + 2 + ... + 9 = 45, soit n(n-1)/2. C'est le pire cas, en O(n²)."
+      }
+    }
+  }
+
+  module "recursivite" {
+    title: "Chapitre 6 : la récursivité"
+    duration: "35min"
+    content: """
+Une fonction est **récursive** quand elle s'appelle elle-même. On l'utilise quand un problème se décompose en un problème **plus petit de même nature** : trier une liste = trier deux moitiés puis fusionner ; mesurer un dossier = mesurer ses fichiers et ses sous-dossiers.
+
+### Les deux règles
+
+Toute fonction récursive doit avoir :
+1. un **cas de base**, qu'on résout sans appel récursif (une liste vide, n = 0, un fichier sans sous-dossier) ;
+2. un **appel récursif sur un problème plus petit**, qui se rapproche du cas de base.
+
+Exemple : la factorielle, n! = n × (n-1) × ... × 1, avec 0! = 1.
+
+```text
+FONCTION fact(n)
+  SI n = 0 ALORS
+    RENVOYER 1                 // cas de base
+  SINON
+    RENVOYER n × fact(n - 1)   // problème plus petit
+  FIN SI
+FIN
+```
+
+### La pile d'appels
+
+Chaque appel attend le résultat du suivant. L'ordinateur range ces appels en attente dans la **pile d'appels** (call stack) :
+
+```text
+fact(3)
+= 3 × fact(2)
+= 3 × (2 × fact(1))
+= 3 × (2 × (1 × fact(0)))
+= 3 × (2 × (1 × 1))     // cas de base atteint, on remonte
+= 6
+```
+
+Si le cas de base n'est jamais atteint (oubli, ou appel sur un nombre négatif), la pile grossit sans fin. Python protège le programme : au-delà d'une profondeur maximale, il lève une exception `RecursionError`. `sys.getrecursionlimit()` donne cette limite ; elle vaut 1000 par défaut dans CPython, l'interpréteur standard. On peut la changer avec `sys.setrecursionlimit`, mais la documentation prévient qu'une valeur trop haute peut faire planter l'interpréteur.
+
+### Exemple utile : la taille d'une arborescence
+
+Un dossier contient des fichiers et des sous-dossiers, qui contiennent eux-mêmes des fichiers et des sous-dossiers. La récursivité colle parfaitement à cette forme. On représente ici l'arborescence par des dictionnaires imbriqués : une valeur entière est la taille d'un fichier en octets, un dictionnaire est un sous-dossier.
+
+```python
+def taille(dossier):
+    total = 0
+    for nom, contenu in dossier.items():
+        if isinstance(contenu, dict):     # sous-dossier : appel récursif
+            total += taille(contenu)
+        else:                             # fichier : cas de base
+            total += contenu
+    return total
+```
+
+Pour un vrai disque, la commande `du -sb dossier` sous Linux fait ce calcul.
+
+### Le piège de la récursivité naïve
+
+La suite de Fibonacci : F(0) = 0, F(1) = 1, F(n) = F(n-1) + F(n-2). La traduction directe est correcte mais calcule les mêmes valeurs des milliers de fois : F(5) appelle F(3) deux fois, F(2) trois fois... Le nombre d'appels croît de façon **exponentielle**. F(35) demande environ 30 millions d'appels.
+
+Solution : mémoriser les résultats déjà calculés (**mémoïsation**). En Python, le décorateur `functools.cache` (Python 3.9 et plus) le fait automatiquement : chaque F(k) n'est calculé qu'une fois, la complexité devient O(n).
+
+### Récursif ou itératif ?
+
+Tout algorithme récursif peut s'écrire avec une boucle et une pile. La version récursive est souvent plus courte pour les structures imbriquées (arbres, dossiers, tri fusion). La version itérative (avec une boucle) est préférable quand la profondeur peut dépasser quelques centaines, par exemple pour parcourir une liste d'un million d'éléments.
+
+### À toi de jouer
+
+1. Écris une fonction récursive `somme_chiffres(n)` qui renvoie la somme des chiffres d'un entier positif. Exemple : `somme_chiffres(2026)` renvoie 10. Indique le cas de base.
+2. Trouve l'erreur :
+```python
+def compte_a_rebours(n):
+    print(n)
+    compte_a_rebours(n - 1)
+```
+3. Écris la fonction `taille` du cours et applique-la à cette arborescence. Quel résultat ?
+```python
+racine = {"etc": {"hosts": 220, "ssh": {"sshd_config": 3300}}, "notes.txt": 480}
+```
+
+### Correction
+
+1. Cas de base : un nombre à un seul chiffre (n < 10) est sa propre somme.
+```python
+def somme_chiffres(n):
+    if n < 10:
+        return n
+    return n % 10 + somme_chiffres(n // 10)
+```
+2026 → 6 + somme_chiffres(202) → 6 + 2 + somme_chiffres(20) → 6 + 2 + 0 + somme_chiffres(2) → 6 + 2 + 0 + 2 = 10.
+2. Aucun cas de base : la fonction affiche 5, 4, ..., 0, -1, -2... jusqu'à `RecursionError`. Ajoute `if n < 0: return` au début.
+3. 220 + 3300 + 480 = **4000** octets. L'appel sur `"etc"` renvoie 3520, dont 3300 viennent de l'appel sur `"ssh"`.
+"""
+
+    codeblock "python" {
+      title: "Factorielle, Fibonacci naïf et Fibonacci mémoïsé"
+      code: """
+import sys
+from functools import cache
+
+def fact(n):
+    if n == 0:
+        return 1
+    return n * fact(n - 1)
+
+def fib_naif(n):              # correct, mais exponentiel
+    if n < 2:
+        return n
+    return fib_naif(n - 1) + fib_naif(n - 2)
+
+@cache                        # mémorise chaque résultat : O(n)
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+print(fact(5))                # 120
+print(fib_naif(25))           # 75025, déjà lent
+print(fib(90))                # 2880067194370816120, instantané
+print(sys.getrecursionlimit())  # 1000 par défaut avec CPython
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quels sont les deux éléments indispensables d'une fonction récursive ?" {
+        - "une boucle for et une boucle while"
+        + "un cas de base et un appel récursif sur un problème plus petit"
+        - "un paramètre de type liste et une valeur de retour"
+        - "un décorateur cache et un cas de base"
+        explanation: "Le cas de base arrête la récursion ; l'appel sur un problème plus petit garantit qu'on s'en rapproche. Sans l'un des deux, la fonction ne se termine pas ou ne fait rien d'utile. cache est une optimisation, pas une obligation."
+      }
+
+      question "Que renvoie fact(4) avec fact(0) = 1 et fact(n) = n × fact(n - 1) ?" {
+        - "10"
+        - "16"
+        + "24"
+        - "4"
+        explanation: "4 × 3 × 2 × 1 × 1 = 24. 10 serait la somme 4 + 3 + 2 + 1, une confusion fréquente entre produit et somme."
+      }
+
+      question "Quelle exception Python lève quand une récursion est trop profonde ?" {
+        - "StackOverflow"
+        - "MemoryError"
+        + "RecursionError"
+        - "IndexError"
+        explanation: "Python lève RecursionError quand la profondeur maximale est dépassée (sys.getrecursionlimit()). StackOverflow est un nom d'erreur d'autres langages, pas une exception Python."
+      }
+
+      question "Que se passe-t-il avec def f(n): print(n); f(n - 1) appelée avec f(3) ?" {
+        - "affiche 3, 2, 1, 0 puis s'arrête"
+        - "affiche 3 puis s'arrête"
+        + "affiche 3, 2, 1, 0, -1... puis s'arrête sur une RecursionError"
+        - "ne fait rien, car la fonction ne renvoie rien"
+        explanation: "Il n'y a pas de cas de base : n devient négatif et la récursion continue jusqu'à la limite de profondeur. Il faut ajouter if n < 0: return en tête de fonction."
+      }
+
+      question "Quelle est la valeur par défaut de sys.getrecursionlimit() avec l'interpréteur CPython ?" {
+        - "100"
+        + "1000"
+        - "65536"
+        - "illimitée"
+        explanation: "CPython fixe la profondeur maximale à 1000 par défaut. On peut la modifier avec sys.setrecursionlimit, mais une valeur trop élevée peut faire planter l'interpréteur."
+      }
+
+      question "Pourquoi la version naïve de Fibonacci est-elle si lente ?" {
+        - "parce que Python est lent avec les additions"
+        - "parce qu'elle n'a pas de cas de base"
+        + "parce qu'elle recalcule les mêmes valeurs un nombre exponentiel de fois"
+        - "parce qu'elle utilise des nombres trop grands"
+        explanation: "F(n) appelle F(n-1) et F(n-2), qui appellent à nouveau les mêmes valeurs : le nombre d'appels croît de façon exponentielle. La fonction a bien un cas de base (n < 2), elle est juste inefficace."
+      }
+
+      question "À quoi sert le décorateur functools.cache sur une fonction récursive ?" {
+        + "à mémoriser les résultats déjà calculés pour ne pas les recalculer"
+        - "à supprimer la limite de profondeur de récursion"
+        - "à transformer la fonction en boucle"
+        - "à enregistrer les résultats sur le disque"
+        explanation: "cache stocke en mémoire le résultat de chaque appel selon ses arguments. Fibonacci passe ainsi d'un coût exponentiel à O(n). La limite de profondeur, elle, reste la même."
+      }
+
+      question "Que renvoie somme_chiffres(507) si somme_chiffres(n) = n si n < 10, sinon n % 10 + somme_chiffres(n // 10) ?" {
+        - "57"
+        + "12"
+        - "507"
+        - "7"
+        explanation: "507 → 7 + somme_chiffres(50) → 7 + 0 + somme_chiffres(5) → 7 + 0 + 5 = 12. n % 10 donne le dernier chiffre, n // 10 retire ce chiffre."
+      }
+
+      question "Pour quel problème la récursivité est-elle particulièrement adaptée ?" {
+        - "additionner deux nombres"
+        + "parcourir une arborescence de dossiers et sous-dossiers"
+        - "afficher un message de bienvenue"
+        - "lire une seule ligne au clavier"
+        explanation: "Un dossier contient des sous-dossiers de même nature : la structure est elle-même récursive. Les autres tâches n'ont pas de sous-problème de même forme."
+      }
+
+      question "Dans le calcul de fact(3), combien d'appels à fact sont en attente sur la pile quand on atteint fact(0) ?" {
+        - "1"
+        - "2"
+        + "3"
+        - "4"
+        explanation: "fact(3), fact(2) et fact(1) attendent chacun le résultat de l'appel suivant. fact(0) est le cas de base : il renvoie 1 tout de suite et la pile se vide en remontant."
+      }
+
+      question "Pourquoi préférer une boucle à la récursivité pour parcourir une liste d'un million d'éléments en Python ?" {
+        - "parce que la récursivité ne sait pas parcourir une liste"
+        - "parce que les boucles sont interdites dans une fonction récursive"
+        + "parce qu'une récursion d'un million de niveaux dépasserait la limite de profondeur"
+        - "parce qu'une boucle n'utilise pas de mémoire"
+        explanation: "Un appel par élément donnerait une profondeur d'un million, bien au-delà de la limite de 1000 : RecursionError. La récursivité convient quand la profondeur reste faible, comme dans un arbre équilibré ou le tri fusion (environ log2(n) niveaux)."
+      }
+    }
+  }

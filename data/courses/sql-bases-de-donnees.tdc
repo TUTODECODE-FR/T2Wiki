@@ -1,0 +1,2120 @@
+tdc-version: 2
+type: course
+
+course "sql-bases-de-donnees" {
+  title: "Bases de données et SQL"
+  description: """
+Ce cours apprend à concevoir une petite base de données relationnelle et à l'interroger en SQL. Il s'adresse aux élèves de bac pro CIEL, BTS SIO (SISR et SLAM), BTS CIEL, BUT informatique et aux autodidactes qui n'ont jamais écrit de requête.
+
+À la fin, tu sauras :
+• expliquer le modèle relationnel : tables, lignes, colonnes, clés primaires et clés étrangères ;
+• créer des tables avec les bons types et les bonnes contraintes (CREATE TABLE) ;
+• ajouter, modifier et supprimer des données sans tout casser (INSERT, UPDATE, DELETE) ;
+• écrire des requêtes SELECT avec WHERE, ORDER BY et LIMIT ;
+• calculer des statistiques avec COUNT, SUM, AVG et les regrouper (GROUP BY, HAVING) ;
+• croiser plusieurs tables avec des jointures (INNER JOIN, LEFT JOIN) et des sous-requêtes ;
+• accélérer une recherche avec un index, protéger une suite d'opérations avec une transaction, limiter les droits avec GRANT ;
+• reconnaître une injection SQL et l'empêcher avec des requêtes préparées ;
+• monter la base du parc informatique d'un lycée (postes, utilisateurs, interventions).
+
+Tous les exemples tournent avec SQLite, un moteur de base de données qui tient dans un seul fichier et s'installe en une commande (sudo apt install sqlite3 sur Debian et Ubuntu). Les différences avec MariaDB, MySQL et PostgreSQL sont signalées quand elles comptent. Chaque chapitre suit le même rythme : une idée, des exemples exécutés, un exercice corrigé, puis une banque de questions (5 tirées au hasard à chaque essai).
+
+Prérequis : savoir ouvrir un terminal et taper une commande. Aucune connaissance en programmation n'est demandée.
+"""
+  category: "sql"
+  level: "beginner"
+  duration: "8h"
+  icon: "Storage"
+  keywords: ["sql", "base de données", "sgbd", "sqlite", "mariadb", "mysql", "postgresql", "select", "jointure", "clé primaire", "clé étrangère", "group by", "index", "transaction", "grant", "injection sql", "requête préparée"]
+
+  module "modele-relationnel" {
+    title: "Chapitre 1 : le modèle relationnel"
+    duration: "30min"
+    content: """
+Un tableur suffit pour une liste de vingt postes. Dès que plusieurs personnes saisissent en même temps, que les données se croisent (quel utilisateur a quel poste, quelles pannes sur quel poste) et qu'il faut éviter les doublons, on passe à une **base de données**.
+
+Le logiciel qui la gère s'appelle un **SGBD** (système de gestion de bases de données, en anglais DBMS). Les plus courants :
+
+| SGBD | Type | Où on le croise |
+|---|---|---|
+| SQLite | un fichier, sans serveur | applications mobiles, navigateurs, petits outils |
+| MariaDB / MySQL | serveur | sites web (WordPress, GLPI), hébergements |
+| PostgreSQL | serveur | applications métier, données importantes |
+| Microsoft SQL Server | serveur | environnements Windows d'entreprise |
+
+Tous parlent **SQL** (Structured Query Language), un langage normalisé par l'ISO (norme ISO/IEC 9075). Chaque SGBD ajoute ses variantes, mais les bases sont les mêmes partout.
+
+### Tables, lignes, colonnes
+
+Dans le **modèle relationnel** (proposé par Edgar F. Codd en 1970), les données sont rangées dans des **tables** (relations). Une table ressemble à un tableau :
+• chaque **colonne** (attribut) a un nom et un type : `nom`, `salle`, `ram_go` ;
+• chaque **ligne** (enregistrement, tuple) décrit un objet : un poste précis.
+
+Table `postes` :
+
+| id | nom | salle | os | ram_go | utilisateur_id |
+|---|---|---|---|---|---|
+| 1 | PC-ADM-01 | B12 | Windows 11 | 16 | 2 |
+| 2 | PC-ADM-02 | B12 | Windows 11 | 8 | NULL |
+| 3 | PC-VS-01 | A03 | Windows 10 | 8 | 1 |
+
+`NULL` veut dire « pas de valeur » : le poste PC-ADM-02 n'est attribué à personne. Ce n'est ni 0 ni une chaîne vide.
+
+### La clé primaire : identifier chaque ligne
+
+La **clé primaire** (primary key) est la colonne (ou le groupe de colonnes) qui identifie une ligne sans ambiguïté. Elle est **unique** et **jamais NULL**. Ici, c'est `id`.
+
+Pourquoi ne pas utiliser le nom du poste ? Parce qu'un nom peut changer (le poste est renommé, déplacé). Un identifiant numérique sans signification ne change jamais : c'est le choix le plus courant.
+
+### La clé étrangère : relier deux tables
+
+Table `utilisateurs` :
+
+| id | nom | prenom | service |
+|---|---|---|---|
+| 1 | Martin | Léa | Vie scolaire |
+| 2 | Bernard | Hugo | Administration |
+
+La colonne `postes.utilisateur_id` contient l'`id` d'une ligne de `utilisateurs` : c'est une **clé étrangère** (foreign key). Elle **référence** la clé primaire d'une autre table. Le SGBD peut alors refuser un `utilisateur_id` qui n'existe pas : c'est l'**intégrité référentielle**.
+
+Lecture : le poste 1 (PC-ADM-01) appartient à l'utilisateur 2, Hugo Bernard.
+
+### Pourquoi découper en plusieurs tables
+
+On pourrait écrire le nom de l'utilisateur dans chaque ligne de `postes`. Problèmes :
+• si Hugo Bernard change de service, il faut corriger toutes ses lignes, et on en oublie une ;
+• une faute de frappe (« Bernad ») crée un « nouvel » utilisateur.
+
+Règle de base : **une information est stockée à un seul endroit**, et on la retrouve par une clé. Cette démarche s'appelle la **normalisation**.
+
+### Les cardinalités
+
+| Relation | Exemple | Comment on la représente |
+|---|---|---|
+| un à plusieurs (1-N) | un poste a plusieurs interventions | clé étrangère `poste_id` dans `interventions` |
+| plusieurs à plusieurs (N-N) | un logiciel est installé sur plusieurs postes, un poste a plusieurs logiciels | une table de liaison `installations(poste_id, logiciel_id)` |
+| un à un (1-1) | un poste a une seule fiche de garantie | clé étrangère unique |
+
+La clé étrangère se place toujours **du côté « plusieurs »**.
+
+### À toi de jouer
+
+Le CDI du lycée veut gérer ses prêts de livres. Un élève peut emprunter plusieurs livres ; un livre peut être emprunté plusieurs fois dans l'année (mais par un seul élève à la fois).
+
+1. Quelles tables proposes-tu ?
+2. Quelle est la clé primaire de chacune ?
+3. Où places-tu les clés étrangères ?
+4. Pourquoi ne pas mettre le nom de l'élève directement dans la table des livres ?
+
+### Correction
+
+1. Trois tables : `eleves`, `livres` et `emprunts`. Un emprunt relie un élève et un livre à une date.
+2. `eleves.id`, `livres.id`, `emprunts.id` (des identifiants numériques).
+3. Dans `emprunts` : `eleve_id` (référence `eleves.id`) et `livre_id` (référence `livres.id`), plus `date_emprunt` et `date_retour`. La table `emprunts` est du côté « plusieurs » des deux relations.
+4. Un livre est emprunté par plusieurs élèves au fil de l'année : on perdrait l'historique, et le nom de l'élève serait recopié dans plusieurs tables (risque d'incohérence).
+
+Erreur classique : créer des colonnes `livre1`, `livre2`, `livre3` dans la table `eleves`. Le jour où un élève emprunte un quatrième livre, il faut modifier la structure. Une table de liaison n'a pas cette limite.
+"""
+
+    codeblock "bash" {
+      title: "Installer SQLite et ouvrir une base (Debian, Ubuntu)"
+      code: """
+sudo apt install sqlite3
+# crée le fichier parc.db s'il n'existe pas, puis ouvre l'invite sqlite>
+sqlite3 parc.db
+# dans l'invite : .tables liste les tables, .schema montre leur structure,
+# .headers on et .mode column rendent les résultats lisibles, .quit pour sortir
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Que désigne le sigle SGBD ?" {
+        - "un format de fichier pour stocker des tableaux"
+        + "le logiciel qui stocke et gère les données d'une base"
+        - "le langage utilisé pour écrire des requêtes"
+        - "un serveur web qui affiche des tableaux"
+        explanation: "Un SGBD (système de gestion de bases de données) est le logiciel : SQLite, MariaDB, PostgreSQL, SQL Server. Le langage des requêtes, c'est SQL. On confond souvent les deux."
+      }
+
+      question "Quelles sont les deux propriétés d’une clé primaire ?" {
+        - "elle est numérique et croissante"
+        - "elle est unique et elle référence une autre table"
+        + "elle est unique et elle n'est jamais NULL"
+        - "elle est modifiable et peut être vide"
+        explanation: "Une clé primaire identifie chaque ligne : deux lignes ne peuvent pas avoir la même valeur, et la valeur ne peut pas manquer. Elle n'a pas besoin d'être numérique, même si c'est le cas le plus courant. Référencer une autre table, c'est le rôle d'une clé étrangère."
+      }
+
+      question "Que contient une clé étrangère ?" {
+        + "la valeur de la clé primaire d'une ligne d'une autre table"
+        - "une copie de toutes les colonnes d'une autre table"
+        - "un identifiant unique généré au hasard"
+        - "le nom de la table à laquelle on se relie"
+        explanation: "postes.utilisateur_id contient par exemple 2, l'id d'une ligne de utilisateurs. On ne recopie pas les colonnes : on les retrouve grâce à la clé, ce qui évite les incohérences."
+      }
+
+      question "Dans la table postes, utilisateur_id vaut NULL pour PC-ADM-02. Que cela signifie-t-il ?" {
+        - "le poste appartient à l'utilisateur numéro 0"
+        - "la ligne est corrompue et doit être supprimée"
+        + "aucune valeur n'est renseignée : le poste n'est attribué à personne"
+        - "le poste est attribué à tous les utilisateurs"
+        explanation: "NULL signifie l'absence de valeur. Ce n'est ni 0 ni une chaîne vide. Ici, le poste n'a pas d'utilisateur attitré."
+      }
+
+      question "Un poste peut avoir plusieurs interventions. Où place-t-on la clé étrangère ?" {
+        - "une colonne intervention_id dans la table postes"
+        + "une colonne poste_id dans la table interventions"
+        - "dans une troisième table obligatoire"
+        - "dans les deux tables, pour être sûr"
+        explanation: "Dans une relation un à plusieurs, la clé étrangère va du côté « plusieurs » : chaque intervention indique son poste. Une colonne intervention_id dans postes ne pourrait contenir qu'une seule intervention."
+      }
+
+      question "Comment représente-t-on une relation plusieurs à plusieurs, par exemple entre postes et logiciels ?" {
+        - "avec une colonne logiciels contenant une liste séparée par des virgules"
+        - "avec des colonnes logiciel1, logiciel2, logiciel3 dans postes"
+        - "avec une clé étrangère dans chacune des deux tables"
+        + "avec une table de liaison qui contient poste_id et logiciel_id"
+        explanation: "Une table de liaison (installations) contient une ligne par couple poste/logiciel. Une liste dans une colonne ou des colonnes numérotées rendent les recherches difficiles et limitent le nombre d'éléments."
+      }
+
+      question "Pourquoi préfère-t-on souvent un id numérique au nom du poste comme clé primaire ?" {
+        - "parce que SQL interdit le texte dans une clé primaire"
+        - "parce qu'un nombre prend toujours moins de place qu'un texte"
+        + "parce que le nom peut changer alors que l'identifiant reste stable"
+        - "parce qu'une clé étrangère ne peut référencer qu'un nombre"
+        explanation: "Une clé primaire ne doit pas changer, sinon toutes les clés étrangères qui la référencent doivent suivre. Un nom de poste se modifie (déplacement, renommage). SQL accepte pourtant une clé primaire de type texte."
+      }
+
+      question "Quel problème évite la normalisation ?" {
+        - "les requêtes trop longues à écrire"
+        + "la même information recopiée à plusieurs endroits, qui finit par se contredire"
+        - "les pannes du serveur de base de données"
+        - "l'oubli des sauvegardes"
+        explanation: "Normaliser, c'est stocker chaque information une seule fois et la retrouver par une clé. Si le service d'un utilisateur est recopié dans dix lignes, une correction oubliée suffit à rendre la base incohérente."
+      }
+
+      question "Que garantit l’intégrité référentielle ?" {
+        - "que chaque table possède au moins une ligne"
+        - "que les mots de passe des utilisateurs sont chiffrés"
+        - "que deux lignes ne peuvent pas avoir le même nom"
+        + "qu'une clé étrangère pointe toujours vers une ligne qui existe"
+        explanation: "Avec une clé étrangère déclarée, le SGBD refuse un utilisateur_id inconnu ou la suppression d'un utilisateur encore référencé. L'unicité d'un nom relève d'une contrainte UNIQUE, pas de l'intégrité référentielle."
+      }
+
+      question "Quel SGBD fonctionne sans serveur, la base tenant dans un seul fichier ?" {
+        - "PostgreSQL"
+        - "MariaDB"
+        + "SQLite"
+        - "Microsoft SQL Server"
+        explanation: "SQLite est une bibliothèque : l'application lit et écrit directement un fichier .db. MariaDB, PostgreSQL et SQL Server sont des serveurs auxquels on se connecte par le réseau ou un socket local."
+      }
+
+      question "Dans le vocabulaire du modèle relationnel, à quoi correspond une ligne d’une table ?" {
+        - "à un attribut"
+        + "à un enregistrement (tuple) qui décrit un objet"
+        - "à une contrainte"
+        - "à un type de données"
+        explanation: "Une ligne (tuple, enregistrement) décrit un objet, par exemple un poste. Une colonne correspond à un attribut, comme la salle ou la quantité de mémoire."
+      }
+    }
+  }
+
+  module "creer-tables" {
+    title: "Chapitre 2 : types et création des tables"
+    duration: "35min"
+    content: """
+Avant de ranger des données, on décrit la structure de chaque table avec `CREATE TABLE` : le nom des colonnes, leur **type** et leurs **contraintes**.
+
+### Les types les plus utiles
+
+| Type SQL | Contenu | Exemple |
+|---|---|---|
+| `INTEGER` (ou `INT`) | nombre entier | 16, 2024 |
+| `DECIMAL(p, s)` (ou `NUMERIC`) | nombre exact à virgule | 149.90 (prix) |
+| `REAL` / `FLOAT` | nombre approché | mesures, températures |
+| `VARCHAR(n)` | texte de n caractères au plus | 'PC-ADM-01' |
+| `TEXT` | texte long | description d'une panne |
+| `DATE` | date au format AAAA-MM-JJ | '2026-09-02' |
+| `TIMESTAMP` (`DATETIME` en MariaDB) | date et heure | '2026-09-02 08:15:00' |
+| `BOOLEAN` | vrai / faux | TRUE |
+
+Pour l'argent, utilise `DECIMAL`, jamais `REAL` : un nombre à virgule flottante ne représente pas exactement 0,10 et les arrondis s'accumulent.
+
+Les chaînes de caractères et les dates s'écrivent entre **apostrophes simples** : `'Windows 11'`, `'2026-09-02'`. Les guillemets doubles servent, en SQL standard, à entourer un nom de colonne ou de table.
+
+Particularité de SQLite : il accepte tous ces noms de types mais range les valeurs selon une « affinité » souple (INTEGER, REAL, TEXT…). Une date y est stockée comme texte `'AAAA-MM-JJ'`, qui se trie correctement. MariaDB et PostgreSQL contrôlent les types de façon stricte.
+
+### Les contraintes
+
+| Contrainte | Effet |
+|---|---|
+| `PRIMARY KEY` | clé primaire : unique et non NULL |
+| `NOT NULL` | la valeur est obligatoire |
+| `UNIQUE` | pas deux fois la même valeur dans la colonne |
+| `DEFAULT valeur` | valeur utilisée si on n'en donne pas |
+| `CHECK (condition)` | refuse les valeurs qui ne respectent pas la condition |
+| `REFERENCES table(colonne)` | clé étrangère |
+
+Une contrainte est une règle que **le SGBD fait respecter lui-même**, quel que soit le programme qui écrit dans la base. C'est plus sûr que de compter sur chaque application.
+
+### Créer les tables du parc
+
+```sql
+CREATE TABLE utilisateurs (
+  id      INTEGER PRIMARY KEY,
+  nom     VARCHAR(50) NOT NULL,
+  prenom  VARCHAR(50) NOT NULL,
+  service VARCHAR(30) NOT NULL,
+  email   VARCHAR(100) UNIQUE
+);
+
+CREATE TABLE postes (
+  id             INTEGER PRIMARY KEY,
+  nom            VARCHAR(20) NOT NULL UNIQUE,
+  salle          VARCHAR(10) NOT NULL,
+  os             VARCHAR(30) NOT NULL,
+  ram_go         INTEGER NOT NULL CHECK (ram_go > 0),
+  date_achat     DATE,
+  utilisateur_id INTEGER REFERENCES utilisateurs(id)
+);
+```
+
+Ordre de création : `utilisateurs` d'abord, car `postes` y fait référence.
+
+### Numérotation automatique
+
+On laisse le SGBD choisir l'identifiant :
+• SQLite : une colonne `INTEGER PRIMARY KEY` reçoit automatiquement le numéro suivant si on ne la remplit pas ;
+• MariaDB / MySQL : `id INT AUTO_INCREMENT PRIMARY KEY` ;
+• PostgreSQL : `id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY` (ou l'ancien `SERIAL`) ;
+• SQL Server : `id INT IDENTITY(1,1) PRIMARY KEY`.
+
+### Clés étrangères et SQLite
+
+Pour des raisons de compatibilité, SQLite **n'applique pas les clés étrangères par défaut**. Il faut l'activer à chaque connexion :
+
+```sql
+PRAGMA foreign_keys = ON;
+```
+
+Sans cette ligne, `INSERT INTO interventions (poste_id, ...) VALUES (99, ...)` est accepté même si le poste 99 n'existe pas. MariaDB (moteur InnoDB) et PostgreSQL appliquent les clés étrangères sans réglage.
+
+### Modifier ou supprimer une table
+
+```sql
+ALTER TABLE postes ADD COLUMN numero_serie VARCHAR(40);
+DROP TABLE installations;
+```
+
+Attention : `DROP TABLE` supprime la table **et toutes ses données**, sans corbeille. Sur une base réelle, fais une sauvegarde avant (`.backup parc-sauvegarde.db` dans sqlite3, `mysqldump` pour MariaDB, `pg_dump` pour PostgreSQL).
+
+### Ce que répond le SGBD quand une contrainte est violée
+
+```text
+INSERT INTO postes (nom, salle, os, ram_go) VALUES ('PC-ADM-01', 'B12', 'Windows 11', 8);
+-- UNIQUE constraint failed: postes.nom
+
+INSERT INTO postes (nom, salle, os, ram_go) VALUES ('PC-X', 'B12', 'Windows 11', 0);
+-- CHECK constraint failed: ram_go > 0
+```
+
+Ces messages sont une bonne nouvelle : la base a refusé une donnée incohérente au lieu de la stocker.
+
+### À toi de jouer
+
+Écris la commande `CREATE TABLE interventions` qui respecte ces règles :
+• un identifiant numérique automatique ;
+• le poste concerné, obligatoire, qui doit exister dans `postes` ;
+• la date de l'intervention, obligatoire ;
+• le type (panne, maintenance, installation), obligatoire, et rien d'autre que ces trois valeurs ;
+• une description libre, facultative ;
+• la durée en minutes, 0 par défaut, jamais négative.
+
+### Correction
+
+```sql
+CREATE TABLE interventions (
+  id          INTEGER PRIMARY KEY,
+  poste_id    INTEGER NOT NULL REFERENCES postes(id),
+  date_inter  DATE NOT NULL,
+  type        VARCHAR(20) NOT NULL
+              CHECK (type IN ('panne', 'maintenance', 'installation')),
+  description TEXT,
+  duree_min   INTEGER NOT NULL DEFAULT 0 CHECK (duree_min >= 0)
+);
+```
+
+Points à vérifier : `NOT NULL` sur `poste_id` (sinon une intervention sans poste serait acceptée, car une clé étrangère NULL ne référence rien et passe le contrôle) ; `CHECK ... IN (...)` limite les valeurs ; `DEFAULT 0` ne dispense pas de `NOT NULL` si on veut interdire un NULL explicite.
+"""
+
+    codeblock "sql" {
+      title: "Script parc.sql : création des trois tables (à lancer avec sqlite3 parc.db < parc.sql)"
+      code: """
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE utilisateurs (
+  id      INTEGER PRIMARY KEY,
+  nom     VARCHAR(50) NOT NULL,
+  prenom  VARCHAR(50) NOT NULL,
+  service VARCHAR(30) NOT NULL,
+  email   VARCHAR(100) UNIQUE
+);
+
+CREATE TABLE postes (
+  id             INTEGER PRIMARY KEY,
+  nom            VARCHAR(20) NOT NULL UNIQUE,
+  salle          VARCHAR(10) NOT NULL,
+  os             VARCHAR(30) NOT NULL,
+  ram_go         INTEGER NOT NULL CHECK (ram_go > 0),
+  date_achat     DATE,
+  utilisateur_id INTEGER REFERENCES utilisateurs(id)
+);
+
+CREATE TABLE interventions (
+  id          INTEGER PRIMARY KEY,
+  poste_id    INTEGER NOT NULL REFERENCES postes(id),
+  date_inter  DATE NOT NULL,
+  type        VARCHAR(20) NOT NULL
+              CHECK (type IN ('panne', 'maintenance', 'installation')),
+  description TEXT,
+  duree_min   INTEGER NOT NULL DEFAULT 0 CHECK (duree_min >= 0)
+);
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quel type choisir pour stocker le prix d’un écran, 149,90 euros ?" {
+        - "REAL, parce qu'il gère les virgules"
+        + "DECIMAL(8,2), parce qu'il stocke la valeur exacte"
+        - "VARCHAR(10), pour garder le symbole euro"
+        - "INTEGER, en arrondissant à l'euro"
+        explanation: "DECIMAL (ou NUMERIC) stocke un nombre exact avec un nombre fixe de décimales : idéal pour l'argent. REAL est un flottant approché, les arrondis s'accumulent. Stocker un prix en texte empêche de calculer une somme."
+      }
+
+      question "Comment écrit-on correctement la chaîne Windows 11 dans une requête SQL standard ?" {
+        - "\"Windows 11\""
+        - "`Windows 11`"
+        + "'Windows 11'"
+        - "Windows 11 sans délimiteur"
+        explanation: "En SQL standard, les valeurs texte sont entre apostrophes simples. Les guillemets doubles entourent un nom de colonne ou de table ; les accents graves sont une habitude de MySQL pour les noms. Certains SGBD tolèrent les guillemets pour du texte, mais ce n'est pas portable."
+      }
+
+      question "Que fait la contrainte UNIQUE sur la colonne postes.nom ?" {
+        - "elle rend la colonne obligatoire"
+        - "elle en fait la clé primaire de la table"
+        - "elle trie les postes par nom"
+        + "elle refuse deux postes portant le même nom"
+        explanation: "UNIQUE interdit les doublons dans la colonne. Elle ne rend pas la valeur obligatoire : il faut NOT NULL pour cela. Une table n'a qu'une clé primaire, mais peut avoir plusieurs colonnes UNIQUE."
+      }
+
+      question "Que se passe-t-il avec CHECK (ram_go > 0) si on insère un poste avec ram_go = 0 ?" {
+        + "l'insertion est refusée avec une erreur de contrainte"
+        - "la valeur est remplacée par 1"
+        - "la ligne est insérée avec ram_go à NULL"
+        - "un avertissement s'affiche mais la ligne est insérée"
+        explanation: "Une contrainte CHECK fait échouer l'instruction si la condition est fausse. SQLite affiche « CHECK constraint failed: ram_go > 0 ». Le SGBD ne corrige jamais la valeur à ta place."
+      }
+
+      question "Dans SQLite, une clé étrangère vers un poste inexistant est acceptée. Quelle est la cause la plus probable ?" {
+        - "la colonne n'a pas de contrainte NOT NULL"
+        + "PRAGMA foreign_keys = ON n'a pas été exécuté sur cette connexion"
+        - "SQLite ne connaît pas les clés étrangères"
+        - "la table postes n'a pas de colonne UNIQUE"
+        explanation: "SQLite comprend les clés étrangères mais ne les vérifie que si PRAGMA foreign_keys = ON est activé, à chaque connexion. MariaDB (InnoDB) et PostgreSQL les vérifient sans réglage."
+      }
+
+      question "Pourquoi faut-il créer la table utilisateurs avant la table postes ?" {
+        - "parce que les tables doivent être créées par ordre alphabétique"
+        - "parce que utilisateurs a plus de colonnes"
+        + "parce que postes contient une clé étrangère qui référence utilisateurs"
+        - "parce qu'une table créée en second ne peut pas avoir de clé primaire"
+        explanation: "Une clé étrangère référence une table existante. La plupart des SGBD refusent ou signalent la référence à une table qui n'existe pas encore. On crée donc d'abord les tables « référencées »."
+      }
+
+      question "Quelle syntaxe crée un identifiant automatique dans MariaDB ?" {
+        - "id INTEGER GENERATED ALWAYS AS IDENTITY"
+        + "id INT AUTO_INCREMENT PRIMARY KEY"
+        - "id INT IDENTITY(1,1) PRIMARY KEY"
+        - "id SERIAL AUTOMATIC"
+        explanation: "MariaDB et MySQL utilisent AUTO_INCREMENT. GENERATED ALWAYS AS IDENTITY est la syntaxe de la norme utilisée par PostgreSQL, IDENTITY(1,1) celle de SQL Server. SERIAL AUTOMATIC n'existe nulle part."
+      }
+
+      question "Que fait la commande DROP TABLE installations; ?" {
+        - "elle vide la table mais garde sa structure"
+        - "elle déplace la table dans une corbeille"
+        - "elle supprime seulement les lignes en double"
+        + "elle supprime la table et toutes ses données, définitivement"
+        explanation: "DROP TABLE efface la structure et les données. Il n'y a pas de corbeille : seule une sauvegarde permet de revenir en arrière. Pour vider une table en gardant sa structure, on utilise DELETE FROM (ou TRUNCATE selon le SGBD)."
+      }
+
+      question "Une colonne a DEFAULT 0 mais pas NOT NULL. Que contient-elle après un INSERT qui y écrit explicitement NULL ?" {
+        - "0, la valeur par défaut"
+        + "NULL, car DEFAULT ne s'applique que si on ne fournit pas de valeur"
+        - "rien : l'insertion est refusée"
+        - "la valeur de la ligne précédente"
+        explanation: "DEFAULT sert quand la colonne est absente de l'INSERT. Si on écrit NULL explicitement, NULL est stocké, sauf si la colonne a aussi NOT NULL. D'où l'association fréquente NOT NULL DEFAULT 0."
+      }
+
+      question "Quelle commande ajoute une colonne numero_serie à une table existante ?" {
+        - "UPDATE postes ADD numero_serie VARCHAR(40);"
+        - "INSERT INTO postes COLUMN numero_serie VARCHAR(40);"
+        + "ALTER TABLE postes ADD COLUMN numero_serie VARCHAR(40);"
+        - "CREATE COLUMN numero_serie ON postes;"
+        explanation: "ALTER TABLE modifie la structure d'une table. UPDATE modifie des valeurs dans les lignes, INSERT ajoute des lignes. CREATE COLUMN n'existe pas."
+      }
+
+      question "Pourquoi une contrainte en base est-elle plus sûre qu’une vérification faite dans l’application ?" {
+        - "parce qu'elle rend les requêtes plus rapides"
+        - "parce qu'elle chiffre les données"
+        + "parce que le SGBD l'applique à tous les programmes qui écrivent, y compris un script oublié"
+        - "parce qu'elle évite d'avoir à faire des sauvegardes"
+        explanation: "Plusieurs programmes écrivent souvent dans la même base : application web, script d'import, saisie manuelle. Une contrainte en base s'applique à tous. Une vérification dans une seule application laisse passer les autres."
+      }
+    }
+  }
+
+  module "manipuler-donnees" {
+    title: "Chapitre 3 : insérer, modifier, supprimer"
+    duration: "30min"
+    content: """
+Trois instructions modifient le contenu des tables. Avec `SELECT` (chapitre 4), elles forment le **DML** (Data Manipulation Language). `CREATE`, `ALTER` et `DROP` forment le **DDL** (Data Definition Language).
+
+### INSERT : ajouter des lignes
+
+```sql
+INSERT INTO utilisateurs (nom, prenom, service, email)
+VALUES ('Martin', 'Léa', 'Vie scolaire', 'lea.martin@lycee.example');
+```
+
+Bonnes habitudes :
+• **toujours nommer les colonnes** après le nom de la table. Si la structure change (colonne ajoutée), la requête reste correcte ;
+• ne pas donner l'`id` : le SGBD le choisit ;
+• plusieurs lignes d'un coup : `VALUES (...), (...), (...);`.
+
+```sql
+INSERT INTO postes (nom, salle, os, ram_go, date_achat, utilisateur_id) VALUES
+  ('PC-ADM-01',   'B12', 'Windows 11', 16, '2023-09-01', 2),
+  ('PC-ADM-02',   'B12', 'Windows 11',  8, '2021-03-15', NULL),
+  ('PC-VS-01',    'A03', 'Windows 10',  8, '2019-10-10', 1),
+  ('PC-SALLE-01', 'C21', 'Debian 12',   8, '2020-06-01', 3),
+  ('PC-SALLE-02', 'C21', 'Debian 12',   4, '2018-01-20', NULL),
+  ('PC-PROF-01',  'C21', 'Windows 11', 16, '2024-01-08', 4);
+```
+
+Une apostrophe à l'intérieur d'un texte se double : `'Salle d''informatique'`.
+
+### UPDATE : modifier des lignes
+
+```sql
+UPDATE postes
+SET ram_go = 8
+WHERE nom = 'PC-SALLE-02';
+```
+
+On peut modifier plusieurs colonnes : `SET os = 'Windows 11', ram_go = 16`.
+
+**La clause `WHERE` choisit les lignes modifiées. Sans `WHERE`, toutes les lignes de la table sont modifiées.** `UPDATE postes SET ram_go = 8;` met 8 Go à tout le parc, sans demander de confirmation.
+
+### DELETE : supprimer des lignes
+
+```sql
+DELETE FROM interventions
+WHERE id = 6;
+```
+
+Même danger : `DELETE FROM interventions;` vide toute la table.
+
+### La méthode sûre : SELECT d'abord
+
+Avant un `UPDATE` ou un `DELETE`, écris d'abord un `SELECT` avec **le même WHERE**, vérifie les lignes affichées, puis remplace `SELECT *` par l'instruction voulue.
+
+```sql
+SELECT * FROM postes WHERE salle = 'C21' AND os = 'Debian 12';
+-- 2 lignes : PC-SALLE-01 et PC-SALLE-02. C'est bien ce que je veux.
+UPDATE postes SET os = 'Debian 13' WHERE salle = 'C21' AND os = 'Debian 12';
+```
+
+Sur un serveur en production, ouvre en plus une transaction (chapitre 7) : tu pourras annuler avec `ROLLBACK`.
+
+### Supprimer une ligne référencée
+
+Avec les clés étrangères actives, supprimer le poste 3 alors que des interventions le référencent échoue :
+
+```text
+DELETE FROM postes WHERE id = 3;
+-- FOREIGN KEY constraint failed
+```
+
+La base te protège : sans ce refus, des interventions pointeraient vers un poste disparu. Deux solutions : supprimer (ou réattribuer) d'abord les interventions, ou déclarer la clé avec `ON DELETE CASCADE` pour que leur suppression soit automatique. Le cascade est pratique mais dangereux : une seule suppression peut effacer beaucoup de lignes.
+
+### À toi de jouer
+
+Sur la base du parc :
+1. Ajoute l'utilisatrice Inès Petit, service Enseignement, sans email.
+2. Le poste PC-VS-01 passe sous Windows 11 avec 16 Go de mémoire : écris la modification.
+3. Supprime toutes les interventions de type maintenance antérieures au 1er octobre 2026. Écris d'abord le SELECT de contrôle.
+4. Un collègue a lancé `UPDATE postes SET salle = 'B14';`. Que s'est-il passé ?
+
+### Correction
+
+```sql
+-- 1
+INSERT INTO utilisateurs (nom, prenom, service) VALUES ('Petit', 'Inès', 'Enseignement');
+-- 2
+UPDATE postes SET os = 'Windows 11', ram_go = 16 WHERE nom = 'PC-VS-01';
+-- 3
+SELECT * FROM interventions WHERE type = 'maintenance' AND date_inter < '2026-10-01';
+DELETE FROM interventions WHERE type = 'maintenance' AND date_inter < '2026-10-01';
+```
+
+1. La colonne `email` n'est pas citée : elle reçoit NULL, ce qu'autorise la contrainte `UNIQUE` (plusieurs NULL sont permis).
+2. Les deux colonnes sont modifiées dans la même instruction.
+3. Les dates au format AAAA-MM-JJ se comparent correctement avec `<`.
+4. Sans `WHERE`, **tous** les postes sont maintenant en salle B14. Il faut restaurer depuis une sauvegarde ou corriger à la main ; d'où l'intérêt du SELECT de contrôle et des transactions.
+"""
+
+    codeblock "sql" {
+      title: "Données d'exemple du parc (à ajouter à la fin de parc.sql)"
+      code: """
+INSERT INTO utilisateurs (nom, prenom, service, email) VALUES
+  ('Martin',  'Léa',   'Vie scolaire',   'lea.martin@lycee.example'),
+  ('Bernard', 'Hugo',  'Administration', 'hugo.bernard@lycee.example'),
+  ('Petit',   'Inès',  'Enseignement',   'ines.petit@lycee.example'),
+  ('Robert',  'Yanis', 'Enseignement',   'yanis.robert@lycee.example');
+
+INSERT INTO postes (nom, salle, os, ram_go, date_achat, utilisateur_id) VALUES
+  ('PC-ADM-01',   'B12', 'Windows 11', 16, '2023-09-01', 2),
+  ('PC-ADM-02',   'B12', 'Windows 11',  8, '2021-03-15', NULL),
+  ('PC-VS-01',    'A03', 'Windows 10',  8, '2019-10-10', 1),
+  ('PC-SALLE-01', 'C21', 'Debian 12',   8, '2020-06-01', 3),
+  ('PC-SALLE-02', 'C21', 'Debian 12',   4, '2018-01-20', NULL),
+  ('PC-PROF-01',  'C21', 'Windows 11', 16, '2024-01-08', 4);
+
+INSERT INTO interventions (poste_id, date_inter, type, description, duree_min) VALUES
+  (3, '2026-09-02', 'panne',        'Écran noir au démarrage',  45),
+  (5, '2026-09-05', 'maintenance',  'Ajout de mémoire',         30),
+  (3, '2026-09-20', 'panne',        'Disque plein',             20),
+  (1, '2026-10-01', 'installation', 'Logiciel de comptabilité', 60),
+  (5, '2026-10-03', 'panne',        'Ne démarre plus',          90),
+  (3, '2026-10-15', 'maintenance',  'Mise à jour Windows',      15);
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Que fait UPDATE postes SET ram_go = 8; sans clause WHERE ?" {
+        - "il modifie seulement la première ligne de la table"
+        - "il est refusé par tous les SGBD"
+        + "il met ram_go à 8 sur toutes les lignes de la table"
+        - "il ne fait rien tant qu'on n'a pas tapé COMMIT"
+        explanation: "Sans WHERE, l'instruction s'applique à toutes les lignes. La plupart des SGBD l'exécutent sans confirmation, et en mode de validation automatique la modification est immédiatement définitive."
+      }
+
+      question "Quelle instruction supprime l’intervention numéro 6 et elle seule ?" {
+        - "DROP interventions WHERE id = 6;"
+        + "DELETE FROM interventions WHERE id = 6;"
+        - "DELETE interventions(6);"
+        - "REMOVE FROM interventions WHERE id = 6;"
+        explanation: "DELETE FROM table WHERE condition supprime les lignes choisies. DROP supprime une table entière et ne prend pas de WHERE. REMOVE n'existe pas en SQL."
+      }
+
+      question "Pourquoi nomme-t-on les colonnes dans un INSERT INTO postes (nom, salle, ...) ?" {
+        - "parce que SQL l'exige toujours"
+        - "pour que l'insertion soit plus rapide"
+        + "pour que la requête reste juste même si la structure de la table change"
+        - "pour éviter les doublons"
+        explanation: "Sans liste de colonnes, les valeurs sont prises dans l'ordre exact des colonnes de la table. Si une colonne est ajoutée, la requête casse ou range les valeurs au mauvais endroit. Nommer les colonnes n'empêche pas les doublons : c'est le rôle de UNIQUE."
+      }
+
+      question "Comment écrire le texte Salle d’informatique dans une requête SQL ?" {
+        - "'Salle d'informatique'"
+        + "'Salle d''informatique'"
+        - "'Salle d\\'informatique' dans tous les SGBD"
+        - "Salle d'informatique sans apostrophes autour"
+        explanation: "En SQL standard, une apostrophe dans une chaîne se double. La barre oblique inverse fonctionne dans MySQL par défaut, mais pas dans PostgreSQL ni SQLite. Sans doublement, la chaîne se termine après le d et la requête est invalide."
+      }
+
+      question "Quelle est la méthode recommandée avant un DELETE avec une condition complexe ?" {
+        - "lancer le DELETE puis compter les lignes restantes"
+        - "désactiver les clés étrangères pour éviter les erreurs"
+        + "exécuter un SELECT avec le même WHERE et vérifier les lignes affichées"
+        - "supprimer la table et la recréer"
+        explanation: "Le SELECT montre exactement les lignes que le DELETE touchera. Une fois vérifié, on remplace SELECT * par DELETE. Désactiver les clés étrangères retire une protection au lieu d'en ajouter."
+      }
+
+      question "DELETE FROM postes WHERE id = 3; échoue avec FOREIGN KEY constraint failed. Pourquoi ?" {
+        + "des lignes d'interventions référencent encore le poste 3"
+        - "le poste 3 n'existe pas"
+        - "la colonne id n'est pas une clé primaire"
+        - "il faut écrire DROP au lieu de DELETE"
+        explanation: "La base refuse de supprimer une ligne encore référencée par une clé étrangère. Si le poste 3 n'existait pas, le DELETE réussirait simplement en supprimant 0 ligne."
+      }
+
+      question "Que fait ON DELETE CASCADE sur la clé étrangère interventions.poste_id ?" {
+        - "il empêche toute suppression de poste"
+        - "il met poste_id à NULL quand le poste est supprimé"
+        + "il supprime automatiquement les interventions du poste supprimé"
+        - "il recrée le poste s'il est supprimé par erreur"
+        explanation: "CASCADE propage la suppression aux lignes qui référencent le poste. Mettre la clé à NULL correspond à ON DELETE SET NULL. Le cascade est pratique mais peut effacer beaucoup de lignes d'un coup."
+      }
+
+      question "À quelle famille d’instructions appartiennent INSERT, UPDATE et DELETE ?" {
+        - "au DDL, langage de définition des données"
+        + "au DML, langage de manipulation des données"
+        - "au DCL, langage de contrôle des accès"
+        - "au TCL, langage de contrôle des transactions"
+        explanation: "INSERT, UPDATE, DELETE (et SELECT) manipulent le contenu : c'est le DML. CREATE, ALTER, DROP définissent la structure (DDL). GRANT et REVOKE gèrent les droits (DCL), COMMIT et ROLLBACK les transactions."
+      }
+
+      question "Que reçoit la colonne email si elle n’est pas citée dans l’INSERT et n’a pas de DEFAULT ?" {
+        - "une chaîne vide"
+        - "la valeur 0"
+        - "l'email de la ligne précédente"
+        + "NULL"
+        explanation: "Une colonne omise reçoit sa valeur par défaut, et sans DEFAULT c'est NULL. Si la colonne avait NOT NULL sans DEFAULT, l'insertion serait refusée."
+      }
+
+      question "Quelle requête passe PC-VS-01 sous Windows 11 avec 16 Go en une seule instruction ?" {
+        - "UPDATE postes SET os = 'Windows 11' AND ram_go = 16 WHERE nom = 'PC-VS-01';"
+        + "UPDATE postes SET os = 'Windows 11', ram_go = 16 WHERE nom = 'PC-VS-01';"
+        - "UPDATE postes (os, ram_go) VALUES ('Windows 11', 16) WHERE nom = 'PC-VS-01';"
+        - "INSERT INTO postes SET os = 'Windows 11', ram_go = 16 WHERE nom = 'PC-VS-01';"
+        explanation: "Les affectations d'un SET se séparent par des virgules. Avec AND, la partie 'Windows 11' AND ram_go = 16 devient une expression logique et os reçoit un résultat inattendu : une erreur silencieuse classique."
+      }
+
+      question "Combien d’interventions supprime le DELETE des maintenances antérieures au 1er octobre 2026 sur les données d’exemple ?" {
+        - "0"
+        + "1"
+        - "2"
+        - "6"
+        explanation: "Il y a deux maintenances : le 2026-09-05 (avant le 1er octobre) et le 2026-10-15 (après). Seule la première est supprimée. Les deux conditions reliées par AND doivent être vraies en même temps."
+      }
+    }
+  }
+
+  module "select" {
+    title: "Chapitre 4 : interroger avec SELECT"
+    duration: "40min"
+    content: """
+`SELECT` lit des données sans rien modifier. C'est l'instruction que tu écriras le plus souvent.
+
+### Choisir les colonnes
+
+```sql
+SELECT nom, salle, os FROM postes;
+SELECT * FROM postes;            -- toutes les colonnes
+SELECT nom AS poste, ram_go * 1024 AS ram_mo FROM postes;
+```
+
+`AS` donne un **alias** (un autre nom) à une colonne du résultat. `SELECT *` est pratique pour explorer, mais dans un programme on nomme les colonnes utiles.
+
+`DISTINCT` retire les doublons du résultat : `SELECT DISTINCT salle FROM postes;` donne A03, B12, C21.
+
+### Filtrer avec WHERE
+
+| Opérateur | Exemple | Sens |
+|---|---|---|
+| `=` `<>` | `os = 'Debian 12'`, `os <> 'Debian 12'` | égal, différent (`!=` est aussi accepté) |
+| `<` `<=` `>` `>=` | `ram_go >= 8` | comparaisons |
+| `AND` `OR` `NOT` | `salle = 'C21' AND ram_go < 8` | combinaisons |
+| `BETWEEN a AND b` | `date_achat BETWEEN '2020-01-01' AND '2022-12-31'` | intervalle, bornes comprises |
+| `IN (...)` | `salle IN ('B12', 'C21')` | dans une liste |
+| `LIKE` | `nom LIKE 'PC-SALLE%'` | motif : `%` = n'importe quelle suite, `_` = un caractère |
+| `IS NULL` / `IS NOT NULL` | `utilisateur_id IS NULL` | absence de valeur |
+
+Piège important : `utilisateur_id = NULL` ne renvoie **jamais** rien. Une comparaison avec NULL donne « inconnu », ni vrai ni faux. Il faut écrire `IS NULL`.
+
+Autre piège : `AND` est évalué avant `OR`. Mets des parenthèses dès que tu mélanges les deux :
+
+```sql
+SELECT nom FROM postes WHERE (salle = 'B12' OR salle = 'C21') AND ram_go < 16;
+```
+
+### Trier avec ORDER BY
+
+```sql
+SELECT nom, salle, ram_go
+FROM postes
+WHERE os = 'Windows 11'
+ORDER BY ram_go DESC, nom;
+```
+
+```text
+nom         salle  ram_go
+----------  -----  ------
+PC-ADM-01   B12        16
+PC-PROF-01  C21        16
+PC-ADM-02   B12         8
+```
+
+`ASC` (croissant) est l'ordre par défaut, `DESC` l'ordre décroissant. Le second critère (`nom`) départage les égalités. **Sans ORDER BY, l'ordre des lignes n'est pas garanti**, même s'il semble stable.
+
+### Limiter avec LIMIT
+
+```sql
+SELECT nom, date_achat FROM postes ORDER BY date_achat LIMIT 3;
+```
+
+```text
+nom          date_achat
+-----------  ----------
+PC-SALLE-02  2018-01-20
+PC-VS-01     2019-10-10
+PC-SALLE-01  2020-06-01
+```
+
+Ce sont les trois postes les plus anciens, candidats au remplacement. `LIMIT` fonctionne dans SQLite, MariaDB, MySQL et PostgreSQL. La norme SQL écrit `FETCH FIRST 3 ROWS ONLY` (accepté par PostgreSQL et SQL Server avec `OFFSET`), et SQL Server utilise aussi `SELECT TOP 3`. `LIMIT 3 OFFSET 3` saute les trois premières lignes : c'est la pagination.
+
+### L'ordre d'écriture
+
+```sql
+SELECT colonnes
+FROM table
+WHERE condition
+ORDER BY tri
+LIMIT nombre;
+```
+
+L'ordre des clauses est imposé. Le chapitre 5 ajoutera `GROUP BY` et `HAVING` entre `WHERE` et `ORDER BY`.
+
+### À toi de jouer
+
+Sur les données d'exemple :
+1. Liste le nom et la salle des postes sans utilisateur attitré.
+2. Liste les postes dont le nom commence par PC-SALLE.
+3. Liste les postes achetés en 2020 ou 2021, du plus récent au plus ancien.
+4. Donne les deux postes qui ont le plus de mémoire, puis par nom en cas d'égalité.
+5. Cette requête ne renvoie rien : `SELECT nom FROM postes WHERE utilisateur_id = NULL;`. Corrige-la.
+
+### Correction
+
+```sql
+-- 1
+SELECT nom, salle FROM postes WHERE utilisateur_id IS NULL;
+-- PC-ADM-02 (B12), PC-SALLE-02 (C21)
+-- 2
+SELECT nom FROM postes WHERE nom LIKE 'PC-SALLE%';
+-- PC-SALLE-01, PC-SALLE-02
+-- 3
+SELECT nom, date_achat FROM postes
+WHERE date_achat BETWEEN '2020-01-01' AND '2021-12-31'
+ORDER BY date_achat DESC;
+-- PC-ADM-02 (2021-03-15), PC-SALLE-01 (2020-06-01)
+-- 4
+SELECT nom, ram_go FROM postes ORDER BY ram_go DESC, nom LIMIT 2;
+-- PC-ADM-01, PC-PROF-01
+-- 5 : une comparaison avec NULL n'est jamais vraie
+SELECT nom FROM postes WHERE utilisateur_id IS NULL;
+```
+
+Erreur classique au 3 : écrire `BETWEEN '2020' AND '2021'`. Les dates sont comparées comme du texte dans SQLite, et '2021-03-15' est plus grand que '2021' : le poste de 2021 serait exclu.
+"""
+
+    codeblock "sql" {
+      title: "Quelques requêtes à essayer dans sqlite3 parc.db"
+      code: """
+.headers on
+.mode column
+SELECT DISTINCT os FROM postes ORDER BY os;
+SELECT nom, ram_go FROM postes WHERE ram_go < 8 OR os = 'Windows 10';
+SELECT nom FROM postes WHERE salle IN ('B12', 'A03') ORDER BY nom;
+SELECT nom, date_achat FROM postes ORDER BY date_achat LIMIT 3 OFFSET 3;
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelle requête trouve les postes sans utilisateur attitré ?" {
+        - "SELECT nom FROM postes WHERE utilisateur_id = NULL;"
+        + "SELECT nom FROM postes WHERE utilisateur_id IS NULL;"
+        - "SELECT nom FROM postes WHERE utilisateur_id = 0;"
+        - "SELECT nom FROM postes WHERE utilisateur_id = '';"
+        explanation: "Une comparaison = NULL donne « inconnu », jamais vrai : la requête ne renvoie rien. Il faut IS NULL. 0 et la chaîne vide sont des valeurs, pas une absence de valeur."
+      }
+
+      question "Que sélectionne le motif LIKE PC-_DM% (entre apostrophes) ?" {
+        - "uniquement le nom exact PC-_DM"
+        + "les noms qui commencent par PC-, un caractère quelconque, puis DM"
+        - "les noms qui contiennent ADM n'importe où"
+        - "les noms de cinq caractères commençant par PC"
+        explanation: "Dans LIKE, _ remplace exactement un caractère et % une suite quelconque (même vide). PC-ADM-01 correspond. Pour chercher ADM n'importe où, on écrirait '%ADM%'."
+      }
+
+      question "Dans quel ordre sortent les lignes d’un SELECT sans ORDER BY ?" {
+        - "par ordre croissant de clé primaire, toujours"
+        - "par ordre d'insertion, toujours"
+        + "dans un ordre non garanti, qui peut changer"
+        - "par ordre alphabétique de la première colonne"
+        explanation: "La norme SQL ne garantit aucun ordre sans ORDER BY. Le résultat semble souvent suivre la clé primaire, mais un index, une mise à jour ou un autre SGBD peut le changer. Si l'ordre compte, on l'écrit."
+      }
+
+      question "Que renvoie SELECT nom FROM postes ORDER BY date_achat LIMIT 3; ?" {
+        - "les trois postes les plus récents"
+        + "les trois postes les plus anciens"
+        - "trois postes au hasard"
+        - "tous les postes sauf les trois premiers"
+        explanation: "ORDER BY date_achat trie par date croissante (ASC par défaut) : les plus anciennes dates d'abord. LIMIT 3 garde les trois premières lignes. Pour les plus récents, il faudrait DESC."
+      }
+
+      question "Quelle condition est équivalente à ram_go BETWEEN 8 AND 16 ?" {
+        - "ram_go > 8 AND ram_go < 16"
+        + "ram_go >= 8 AND ram_go <= 16"
+        - "ram_go >= 8 OR ram_go <= 16"
+        - "ram_go IN (8, 16)"
+        explanation: "BETWEEN inclut les deux bornes. Avec > et <, les postes à 8 et 16 Go seraient exclus. Avec OR, toutes les valeurs passeraient. IN (8, 16) ne garde que ces deux valeurs exactes."
+      }
+
+      question "Que renvoie SELECT DISTINCT salle FROM postes; sur les données d’exemple (salles A03, B12, B12, C21, C21, C21) ?" {
+        - "6 lignes"
+        - "1 ligne"
+        + "3 lignes : A03, B12 et C21"
+        - "2 lignes : B12 et C21, les salles en double"
+        explanation: "DISTINCT supprime les doublons du résultat : chaque salle n'apparaît qu'une fois. Pour savoir combien de postes il y a par salle, on utilisera GROUP BY au chapitre suivant."
+      }
+
+      question "Que fait l’alias dans SELECT ram_go * 1024 AS ram_mo FROM postes; ?" {
+        - "il crée une nouvelle colonne ram_mo dans la table"
+        + "il nomme ram_mo la colonne calculée dans le résultat"
+        - "il renomme définitivement la colonne ram_go"
+        - "il convertit le type de la colonne en texte"
+        explanation: "AS donne un nom à une colonne du résultat, sans toucher à la table. Pour modifier la structure, il faudrait ALTER TABLE."
+      }
+
+      question "Sans parenthèses, que renvoie la condition « salle B12 OR salle C21 AND ram_go < 16 » ?" {
+        - "les postes de B12 ou C21 ayant moins de 16 Go"
+        + "tous les postes de B12, plus ceux de C21 ayant moins de 16 Go"
+        - "aucun poste, la condition est contradictoire"
+        - "les postes ayant moins de 16 Go, quelle que soit la salle"
+        explanation: "AND est évalué avant OR : la condition se lit salle = 'B12' OR (salle = 'C21' AND ram_go < 16). PC-ADM-01 (B12, 16 Go) est donc inclus. Avec des parenthèses autour du OR, on obtient le premier sens."
+      }
+
+      question "Comment obtenir la deuxième page de 10 résultats dans SQLite ou PostgreSQL ?" {
+        - "LIMIT 10, 20"
+        - "LIMIT 20"
+        + "LIMIT 10 OFFSET 10"
+        - "TOP 10 SKIP 10"
+        explanation: "OFFSET 10 saute les 10 premières lignes, LIMIT 10 en garde 10 : on obtient les lignes 11 à 20. LIMIT 20 renverrait les lignes 1 à 20. Le tri (ORDER BY) doit être fixé pour que les pages soient cohérentes."
+      }
+
+      question "Quel est l’ordre correct des clauses ?" {
+        - "SELECT, WHERE, FROM, ORDER BY, LIMIT"
+        - "FROM, SELECT, WHERE, LIMIT, ORDER BY"
+        + "SELECT, FROM, WHERE, ORDER BY, LIMIT"
+        - "SELECT, FROM, ORDER BY, WHERE, LIMIT"
+        explanation: "On écrit SELECT ... FROM ... WHERE ... ORDER BY ... LIMIT. Inverser WHERE et ORDER BY, ou placer LIMIT avant ORDER BY, provoque une erreur de syntaxe."
+      }
+
+      question "Quelle syntaxe SQL Server limite le résultat aux 3 premières lignes ?" {
+        + "SELECT TOP 3 nom FROM postes ORDER BY date_achat;"
+        - "SELECT nom FROM postes ORDER BY date_achat LIMIT 3;"
+        - "SELECT FIRST 3 nom FROM postes;"
+        - "SELECT nom FROM postes MAX 3;"
+        explanation: "SQL Server utilise TOP (ou OFFSET ... FETCH NEXT ... ROWS ONLY). LIMIT est propre à SQLite, MariaDB, MySQL et PostgreSQL. FIRST et MAX ne servent pas à cela."
+      }
+    }
+  }
+
+  module "agregats" {
+    title: "Chapitre 5 : compter et regrouper"
+    duration: "35min"
+    content: """
+Les **fonctions d'agrégation** résument plusieurs lignes en une seule valeur.
+
+| Fonction | Résultat |
+|---|---|
+| `COUNT(*)` | nombre de lignes |
+| `COUNT(colonne)` | nombre de valeurs non NULL dans la colonne |
+| `COUNT(DISTINCT colonne)` | nombre de valeurs différentes |
+| `SUM(colonne)` | somme |
+| `AVG(colonne)` | moyenne |
+| `MIN(colonne)` / `MAX(colonne)` | plus petite / plus grande valeur |
+
+```sql
+SELECT COUNT(*), COUNT(utilisateur_id), COUNT(DISTINCT salle), AVG(ram_go)
+FROM postes;
+```
+
+```text
+6 | 4 | 3 | 10.0
+```
+
+Six postes, dont quatre attribués (les NULL ne sont pas comptés), répartis dans trois salles, avec 10 Go de mémoire en moyenne. Toutes les fonctions sauf `COUNT(*)` **ignorent les NULL**.
+
+### GROUP BY : un résultat par groupe
+
+`GROUP BY` découpe les lignes en groupes ayant la même valeur, puis calcule l'agrégat pour chaque groupe.
+
+```sql
+SELECT os, COUNT(*) AS nb, AVG(ram_go) AS ram_moy
+FROM postes
+GROUP BY os;
+```
+
+```text
+os          nb  ram_moy
+----------  --  ------------------
+Debian 12    2                 6.0
+Windows 10   1                 8.0
+Windows 11   3  13.333333333333334
+```
+
+Pour arrondir : `ROUND(AVG(ram_go), 1)` donne 13.3.
+
+Règle à retenir : dans un `SELECT` avec `GROUP BY`, chaque colonne affichée est **soit dans le GROUP BY, soit dans une fonction d'agrégation**. `SELECT os, nom, COUNT(*) FROM postes GROUP BY os;` n'a pas de sens (quel nom afficher pour trois postes Windows 11 ?). PostgreSQL et SQL Server la refusent ; SQLite et certains réglages de MySQL l'acceptent et prennent un nom au hasard, ce qui donne un résultat trompeur.
+
+### HAVING : filtrer les groupes
+
+`WHERE` filtre les **lignes avant** le regroupement. `HAVING` filtre les **groupes après** le calcul.
+
+```sql
+SELECT salle, COUNT(*) AS nb
+FROM postes
+WHERE os LIKE 'Windows%'
+GROUP BY salle
+HAVING COUNT(*) >= 2;
+```
+
+Étapes : on garde les postes Windows (5 lignes), on les regroupe par salle (A03 : 1, B12 : 2, C21 : 1), puis on garde les salles qui en ont au moins 2. Résultat : B12, 2.
+
+On ne peut pas écrire `WHERE COUNT(*) >= 2` : au moment du `WHERE`, les groupes n'existent pas encore.
+
+### L'ordre complet
+
+```sql
+SELECT ...
+FROM ...
+WHERE ...       -- filtre les lignes
+GROUP BY ...    -- forme les groupes
+HAVING ...      -- filtre les groupes
+ORDER BY ...    -- trie le résultat
+LIMIT ...;
+```
+
+### Exemple de tableau de bord
+
+Temps passé par type d'intervention, du plus long au plus court :
+
+```sql
+SELECT type, COUNT(*) AS nb, SUM(duree_min) AS total_min
+FROM interventions
+GROUP BY type
+ORDER BY total_min DESC;
+```
+
+```text
+type          nb  total_min
+------------  --  ---------
+panne          3        155
+installation   1         60
+maintenance    2         45
+```
+
+### À toi de jouer
+
+1. Combien d'interventions a eu chaque poste (donne `poste_id` et le nombre) ?
+2. Quels postes ont eu plus de 60 minutes d'intervention au total ?
+3. Quelle est la date d'achat la plus ancienne et la plus récente du parc ?
+4. Pourquoi `SELECT salle, COUNT(*) FROM postes WHERE COUNT(*) > 1 GROUP BY salle;` est-elle refusée ?
+
+### Correction
+
+```sql
+-- 1
+SELECT poste_id, COUNT(*) AS nb FROM interventions GROUP BY poste_id;
+-- poste 1 : 1, poste 3 : 3, poste 5 : 2
+-- 2
+SELECT poste_id, SUM(duree_min) AS total
+FROM interventions
+GROUP BY poste_id
+HAVING SUM(duree_min) > 60;
+-- poste 3 : 80, poste 5 : 120
+-- 3
+SELECT MIN(date_achat), MAX(date_achat) FROM postes;
+-- 2018-01-20 et 2024-01-08
+```
+
+4. Une fonction d'agrégation ne peut pas figurer dans `WHERE`, qui filtre les lignes une par une. La condition sur le nombre doit aller dans `HAVING`, après `GROUP BY`.
+
+Remarque : les postes sans intervention n'apparaissent pas dans la réponse 1, puisqu'ils n'ont aucune ligne dans `interventions`. Le chapitre 6 montre comment les afficher avec 0.
+"""
+
+    quiz {
+      pick: 5
+      question "Sur la table postes (6 lignes, dont 2 avec utilisateur_id NULL), que renvoie COUNT(utilisateur_id) ?" {
+        - "6"
+        + "4"
+        - "2"
+        - "NULL"
+        explanation: "COUNT(colonne) ne compte que les valeurs non NULL : 6 - 2 = 4. COUNT(*) compterait toutes les lignes, soit 6."
+      }
+
+      question "Quelle est la différence entre WHERE et HAVING ?" {
+        + "WHERE filtre les lignes avant le regroupement, HAVING filtre les groupes après le calcul"
+        - "WHERE sert aux nombres, HAVING au texte"
+        - "HAVING est l'ancien nom de WHERE"
+        - "WHERE filtre les groupes, HAVING filtre les lignes"
+        explanation: "WHERE agit avant GROUP BY, sur chaque ligne. HAVING agit après, sur les groupes et peut donc utiliser COUNT, SUM, etc. Les deux peuvent apparaître dans la même requête."
+      }
+
+      question "Que vaut AVG(ram_go) sur les valeurs 16, 8, 8, 8, 4, 16 ?" {
+        - "8"
+        - "12"
+        + "10"
+        - "60"
+        explanation: "Somme : 16 + 8 + 8 + 8 + 4 + 16 = 60, divisée par 6 lignes : 10. 60 est la somme (SUM), 8 la valeur la plus fréquente."
+      }
+
+      question "Pourquoi SELECT os, nom, COUNT(*) FROM postes GROUP BY os; est-elle incorrecte ?" {
+        - "parce que COUNT(*) doit toujours être en première position"
+        - "parce qu'on ne peut regrouper que sur des nombres"
+        + "parce que nom n'est ni dans le GROUP BY ni dans une fonction d'agrégation"
+        - "parce qu'il manque une clause HAVING"
+        explanation: "Chaque groupe (un par OS) contient plusieurs postes : le SGBD ne sait pas quel nom afficher. PostgreSQL et SQL Server refusent la requête ; SQLite l'accepte et prend un nom arbitraire, ce qui est trompeur. HAVING est facultatif."
+      }
+
+      question "Quelle requête donne le nombre de postes par salle ?" {
+        - "SELECT salle, COUNT(*) FROM postes;"
+        + "SELECT salle, COUNT(*) FROM postes GROUP BY salle;"
+        - "SELECT DISTINCT COUNT(salle) FROM postes;"
+        - "SELECT salle, SUM(salle) FROM postes GROUP BY salle;"
+        explanation: "GROUP BY salle forme un groupe par salle et COUNT(*) compte ses lignes. Sans GROUP BY, COUNT(*) renvoie un seul total. SUM(salle) additionnerait des noms de salles, ce qui n'a pas de sens."
+      }
+
+      question "Que renvoie COUNT(DISTINCT salle) sur les salles A03, B12, B12, C21, C21, C21 ?" {
+        - "6"
+        - "1"
+        - "2"
+        + "3"
+        explanation: "COUNT(DISTINCT ...) compte les valeurs différentes : A03, B12 et C21. COUNT(salle) renverrait 6."
+      }
+
+      question "Comment garder seulement les types d’intervention qui totalisent plus de 50 minutes ?" {
+        - "WHERE SUM(duree_min) > 50 GROUP BY type"
+        + "GROUP BY type HAVING SUM(duree_min) > 50"
+        - "GROUP BY type WHERE SUM(duree_min) > 50"
+        - "ORDER BY SUM(duree_min) > 50"
+        explanation: "La condition porte sur un total calculé par groupe : elle va dans HAVING, après GROUP BY. Une fonction d'agrégation est interdite dans WHERE. ORDER BY trie mais ne filtre rien."
+      }
+
+      question "Les fonctions SUM, AVG, MIN et MAX traitent les NULL comment ?" {
+        - "elles les remplacent par 0"
+        + "elles les ignorent"
+        - "elles renvoient NULL dès qu'il y en a un"
+        - "elles provoquent une erreur"
+        explanation: "Les agrégats ignorent les NULL. Conséquence : AVG sur 10, NULL, 20 donne 15 (moyenne de 2 valeurs), pas 10. Seul COUNT(*) compte toutes les lignes."
+      }
+
+      question "Dans quel ordre le SGBD applique-t-il WHERE, GROUP BY et HAVING ?" {
+        - "HAVING, puis WHERE, puis GROUP BY"
+        - "GROUP BY, puis WHERE, puis HAVING"
+        - "les trois en même temps"
+        + "WHERE, puis GROUP BY, puis HAVING"
+        explanation: "On filtre d'abord les lignes (WHERE), on forme les groupes (GROUP BY), puis on filtre les groupes (HAVING). C'est aussi l'ordre dans lequel on les écrit."
+      }
+
+      question "Quelle fonction donne la date d’achat la plus ancienne du parc ?" {
+        - "MAX(date_achat)"
+        - "FIRST(date_achat)"
+        + "MIN(date_achat)"
+        - "COUNT(date_achat)"
+        explanation: "Pour des dates au format AAAA-MM-JJ, la plus ancienne est la plus petite : MIN. MAX donne la plus récente. FIRST n'est pas une fonction standard."
+      }
+
+      question "Que donne ROUND(13.333333, 1) ?" {
+        - "13"
+        + "13.3"
+        - "13.4"
+        - "14"
+        explanation: "ROUND(valeur, n) arrondit à n décimales : 13.333 arrondi à une décimale donne 13.3. Avec 0 décimale (ou ROUND(13.33)), on obtient 13."
+      }
+    }
+  }
+
+  module "jointures" {
+    title: "Chapitre 6 : jointures et sous-requêtes"
+    duration: "40min"
+    content: """
+Les données sont réparties dans plusieurs tables (chapitre 1). Une **jointure** les recolle le temps d'une requête, grâce aux clés.
+
+### INNER JOIN : les lignes qui ont une correspondance
+
+« Quel poste a quel utilisateur ? »
+
+```sql
+SELECT p.nom AS poste, u.prenom, u.nom
+FROM postes p
+INNER JOIN utilisateurs u ON p.utilisateur_id = u.id;
+```
+
+```text
+poste        prenom  nom
+-----------  ------  -------
+PC-ADM-01    Hugo    Bernard
+PC-VS-01     Léa     Martin
+PC-SALLE-01  Inès    Petit
+PC-PROF-01   Yanis   Robert
+```
+
+• `p` et `u` sont des **alias de table** : ils évitent de répéter les noms et lèvent l'ambiguïté (les deux tables ont une colonne `nom`).
+• `ON` donne la condition de rapprochement : clé étrangère = clé primaire.
+• Les postes sans utilisateur (PC-ADM-02, PC-SALLE-02) **disparaissent** : INNER JOIN ne garde que les lignes qui ont un partenaire des deux côtés. `JOIN` seul veut dire `INNER JOIN`.
+
+### LEFT JOIN : garder toutes les lignes de gauche
+
+« Tous les postes, avec leur utilisateur s'il y en a un. »
+
+```sql
+SELECT p.nom AS poste, u.nom AS utilisateur
+FROM postes p
+LEFT JOIN utilisateurs u ON p.utilisateur_id = u.id;
+```
+
+```text
+poste        utilisateur
+-----------  -----------
+PC-ADM-01    Bernard
+PC-ADM-02    NULL
+PC-VS-01     Martin
+PC-SALLE-01  Petit
+PC-SALLE-02  NULL
+PC-PROF-01   Robert
+```
+
+La table de gauche (celle du `FROM`) est gardée en entier ; quand il n'y a pas de correspondance, les colonnes de droite valent NULL. (Le client sqlite3 affiche une case vide à la place de NULL.)
+
+`RIGHT JOIN` fait l'inverse et `FULL OUTER JOIN` garde les deux côtés ; ils existent en PostgreSQL, SQL Server et dans les versions récentes de SQLite, et on peut presque toujours s'en passer en inversant l'ordre des tables d'un LEFT JOIN.
+
+### Jointure et agrégats : compter avec les zéros
+
+Nombre d'interventions et temps passé par poste, **y compris les postes jamais dépannés** :
+
+```sql
+SELECT p.nom, COUNT(i.id) AS nb, COALESCE(SUM(i.duree_min), 0) AS total_min
+FROM postes p
+LEFT JOIN interventions i ON i.poste_id = p.id
+GROUP BY p.id, p.nom
+ORDER BY total_min DESC, p.nom;
+```
+
+```text
+nom          nb  total_min
+-----------  --  ---------
+PC-SALLE-02   2        120
+PC-VS-01      3         80
+PC-ADM-01     1         60
+PC-ADM-02     0          0
+PC-PROF-01    0          0
+PC-SALLE-01   0          0
+```
+
+Deux détails :
+• `COUNT(i.id)` et non `COUNT(*)` : pour un poste sans intervention, le LEFT JOIN produit une ligne avec `i.id` NULL. `COUNT(*)` compterait 1, `COUNT(i.id)` compte 0 ;
+• `COALESCE(x, 0)` renvoie 0 quand x est NULL (la somme de rien vaut NULL).
+
+### Joindre trois tables
+
+```sql
+SELECT i.date_inter, p.nom AS poste, u.nom AS utilisateur, i.type
+FROM interventions i
+INNER JOIN postes p ON i.poste_id = p.id
+LEFT JOIN utilisateurs u ON p.utilisateur_id = u.id
+ORDER BY i.date_inter;
+```
+
+Chaque `JOIN` ajoute une table avec sa propre condition `ON`. Oublier la condition produit un **produit cartésien** : chaque ligne d'une table associée à chaque ligne de l'autre (6 postes × 6 interventions = 36 lignes fausses).
+
+### Sous-requêtes
+
+Une **sous-requête** est un SELECT entre parenthèses à l'intérieur d'une autre requête.
+
+Postes qui ont plus de mémoire que la moyenne (10 Go) :
+
+```sql
+SELECT nom, ram_go FROM postes
+WHERE ram_go > (SELECT AVG(ram_go) FROM postes);
+-- PC-ADM-01 16, PC-PROF-01 16
+```
+
+Postes qui n'ont jamais eu d'intervention :
+
+```sql
+SELECT nom FROM postes
+WHERE id NOT IN (SELECT poste_id FROM interventions);
+-- PC-ADM-02, PC-PROF-01, PC-SALLE-01
+```
+
+Attention : si la sous-requête de `NOT IN` peut renvoyer un NULL, le résultat devient vide (comparaison avec NULL = inconnu). Ici `poste_id` est `NOT NULL`, donc pas de risque. Dans le doute, la forme `NOT EXISTS` est plus sûre :
+
+```sql
+SELECT nom FROM postes p
+WHERE NOT EXISTS (SELECT 1 FROM interventions i WHERE i.poste_id = p.id);
+```
+
+### À toi de jouer
+
+1. Liste les interventions de type panne avec le nom du poste et sa salle.
+2. Liste les utilisateurs qui n'ont aucun poste attribué (ajoute d'abord un utilisateur sans poste pour tester).
+3. Donne le nom du poste qui a eu l'intervention la plus longue, avec une sous-requête.
+4. Un élève écrit `SELECT p.nom, i.type FROM postes p, interventions i;` et obtient 36 lignes. Qu'a-t-il oublié ?
+
+### Correction
+
+```sql
+-- 1
+SELECT i.date_inter, p.nom, p.salle, i.description
+FROM interventions i
+INNER JOIN postes p ON i.poste_id = p.id
+WHERE i.type = 'panne';
+-- 3 lignes : PC-VS-01 (2 pannes) et PC-SALLE-02 (1 panne)
+
+-- 2
+SELECT u.prenom, u.nom
+FROM utilisateurs u
+LEFT JOIN postes p ON p.utilisateur_id = u.id
+WHERE p.id IS NULL;
+
+-- 3
+SELECT p.nom
+FROM postes p
+INNER JOIN interventions i ON i.poste_id = p.id
+WHERE i.duree_min = (SELECT MAX(duree_min) FROM interventions);
+-- PC-SALLE-02 (90 minutes)
+```
+
+2. Le LEFT JOIN garde tous les utilisateurs ; ceux qui n'ont aucun poste ont `p.id` NULL. C'est le motif classique « éléments sans correspondance ».
+4. La condition de jointure : la virgule dans `FROM` sans `WHERE p.id = i.poste_id` produit un produit cartésien (6 × 6 = 36). Écris toujours des `JOIN ... ON` explicites.
+"""
+
+    quiz {
+      pick: 5
+      question "Que renvoie un INNER JOIN entre postes et utilisateurs sur utilisateur_id = id ?" {
+        - "tous les postes, avec NULL quand il n'y a pas d'utilisateur"
+        + "seulement les postes qui ont un utilisateur correspondant"
+        - "tous les utilisateurs, même ceux sans poste"
+        - "toutes les combinaisons possibles de postes et d'utilisateurs"
+        explanation: "INNER JOIN ne garde que les lignes qui ont une correspondance des deux côtés. Garder tous les postes avec des NULL, c'est le rôle de LEFT JOIN. Toutes les combinaisons, c'est le produit cartésien obtenu en oubliant la condition."
+      }
+
+      question "Que contiennent les colonnes de la table de droite dans un LEFT JOIN quand aucune ligne ne correspond ?" {
+        - "une chaîne vide"
+        - "0"
+        + "NULL"
+        - "la valeur de la ligne précédente"
+        explanation: "Le LEFT JOIN garde la ligne de gauche et complète les colonnes de droite par NULL. Le client sqlite3 affiche une case vide, mais la valeur stockée dans le résultat est bien NULL."
+      }
+
+      question "On joint 6 postes et 6 interventions sans condition de jointure. Combien de lignes obtient-on ?" {
+        - "6"
+        - "12"
+        + "36"
+        - "0"
+        explanation: "Sans condition, chaque poste est associé à chaque intervention : 6 × 6 = 36 lignes. C'est le produit cartésien, presque toujours une erreur."
+      }
+
+      question "Pourquoi utiliser COUNT(i.id) plutôt que COUNT(*) après un LEFT JOIN vers interventions ?" {
+        - "parce que COUNT(*) est interdit avec une jointure"
+        + "pour qu'un poste sans intervention compte 0 et non 1"
+        - "parce que COUNT(i.id) est plus rapide"
+        - "pour éviter de compter les interventions en double"
+        explanation: "Un poste sans intervention donne une ligne où i.id est NULL. COUNT(*) compte cette ligne (1), COUNT(i.id) ignore le NULL (0)."
+      }
+
+      question "Que renvoie COALESCE(SUM(duree_min), 0) pour un poste sans aucune intervention ?" {
+        + "0"
+        - "NULL"
+        - "une erreur"
+        - "la durée moyenne du parc"
+        explanation: "La somme d'aucune valeur vaut NULL. COALESCE renvoie le premier argument non NULL, ici 0. C'est la façon standard d'afficher un zéro lisible."
+      }
+
+      question "Quelle requête liste les postes qui n’ont jamais eu d’intervention ?" {
+        - "SELECT nom FROM postes p INNER JOIN interventions i ON i.poste_id = p.id;"
+        - "SELECT nom FROM postes WHERE id IN (SELECT poste_id FROM interventions);"
+        + "SELECT nom FROM postes WHERE id NOT IN (SELECT poste_id FROM interventions);"
+        - "SELECT nom FROM postes WHERE poste_id IS NULL;"
+        explanation: "NOT IN garde les postes dont l'id n'apparaît dans aucune intervention. IN et INNER JOIN donnent l'inverse : les postes qui en ont eu. postes n'a pas de colonne poste_id."
+      }
+
+      question "Pourquoi NOT IN avec une sous-requête peut-il renvoyer un résultat vide de façon inattendue ?" {
+        - "parce que NOT IN ne fonctionne qu'avec des listes écrites à la main"
+        - "parce que la sous-requête est exécutée après la requête principale"
+        + "parce qu'un seul NULL dans la sous-requête rend la comparaison inconnue pour toutes les lignes"
+        - "parce que NOT IN ignore les clés étrangères"
+        explanation: "x NOT IN (1, 2, NULL) revient à x <> 1 AND x <> 2 AND x <> NULL ; la dernière comparaison est inconnue, donc la condition n'est jamais vraie. NOT EXISTS n'a pas ce piège."
+      }
+
+      question "À quoi servent les alias p et u dans FROM postes p JOIN utilisateurs u ?" {
+        - "à créer deux copies temporaires des tables"
+        + "à raccourcir l'écriture et à préciser de quelle table vient chaque colonne"
+        - "à renommer définitivement les tables"
+        - "à rendre la jointure plus rapide"
+        explanation: "Les deux tables ont une colonne nom : p.nom et u.nom lèvent l'ambiguïté. Un alias n'existe que le temps de la requête et ne change rien aux performances."
+      }
+
+      question "Quelle requête trouve les postes dont la mémoire dépasse la moyenne du parc ?" {
+        - "SELECT nom FROM postes WHERE ram_go > AVG(ram_go);"
+        - "SELECT nom FROM postes HAVING ram_go > AVG(ram_go);"
+        + "SELECT nom FROM postes WHERE ram_go > (SELECT AVG(ram_go) FROM postes);"
+        - "SELECT nom, AVG(ram_go) FROM postes GROUP BY nom;"
+        explanation: "La moyenne doit être calculée à part, par une sous-requête, puis comparée à chaque ligne. Un agrégat est interdit directement dans WHERE. La dernière requête calcule une moyenne par poste, donc la valeur du poste lui-même."
+      }
+
+      question "Que signifie JOIN écrit seul, sans INNER ni LEFT ?" {
+        - "LEFT JOIN"
+        + "INNER JOIN"
+        - "FULL OUTER JOIN"
+        - "un produit cartésien"
+        explanation: "JOIN tout court est un INNER JOIN. Pour garder les lignes sans correspondance, il faut écrire LEFT JOIN explicitement."
+      }
+
+      question "Avec utilisateurs LEFT JOIN postes, quelle condition garde les utilisateurs sans poste ?" {
+        - "WHERE u.id IS NULL"
+        - "WHERE p.utilisateur_id = u.id"
+        - "HAVING COUNT(*) = 0"
+        + "WHERE p.id IS NULL"
+        explanation: "Pour un utilisateur sans poste, le LEFT JOIN remplit les colonnes de postes avec NULL : p.id IS NULL les isole. u.id n'est jamais NULL, puisque utilisateurs est la table conservée."
+      }
+    }
+  }
+
+  module "index-transactions-droits" {
+    title: "Chapitre 7 : index, transactions et droits"
+    duration: "35min"
+    content: """
+Une base qui marche en test doit aussi tenir en production : rester rapide quand elle grossit, ne jamais rester à moitié modifiée, et ne donner à chacun que les droits nécessaires.
+
+### Les index : chercher sans tout lire
+
+Sans index, pour trouver les interventions du poste 3, le SGBD lit **toutes** les lignes de la table : c'est un parcours complet (full scan). Avec dix lignes, c'est instantané ; avec deux millions, c'est lent.
+
+Un **index** est une structure triée (souvent un arbre B, B-tree) qui associe une valeur aux lignes qui la contiennent, comme l'index à la fin d'un livre.
+
+```sql
+CREATE INDEX idx_interventions_poste ON interventions(poste_id);
+```
+
+Vérification avec SQLite :
+
+```text
+sqlite> EXPLAIN QUERY PLAN SELECT * FROM interventions WHERE poste_id = 3;
+QUERY PLAN
+`--SCAN interventions                      (avant l'index : lecture complète)
+
+QUERY PLAN
+`--SEARCH interventions USING INDEX idx_interventions_poste (poste_id=?)
+```
+
+PostgreSQL et MariaDB ont la commande `EXPLAIN` équivalente.
+
+Quand créer un index :
+• sur les colonnes souvent présentes dans `WHERE`, `JOIN ... ON` et `ORDER BY` ;
+• sur les clés étrangères (PostgreSQL ne les indexe pas automatiquement ; MariaDB InnoDB le fait) ;
+• les clés primaires et les colonnes `UNIQUE` ont déjà un index.
+
+Le prix : chaque index prend de la place et **ralentit les écritures** (INSERT, UPDATE, DELETE doivent aussi le mettre à jour). On n'indexe pas toutes les colonnes « au cas où ».
+
+### Les transactions : tout ou rien
+
+Exemple : on remplace le poste PC-SALLE-02. Il faut créer le nouveau poste, déplacer l'historique et supprimer l'ancien. Si le courant coupe au milieu, la base reste incohérente. Une **transaction** regroupe plusieurs instructions en un seul bloc :
+
+```sql
+BEGIN;
+INSERT INTO postes (nom, salle, os, ram_go, date_achat) VALUES ('PC-SALLE-03', 'C21', 'Debian 12', 16, '2026-11-02');
+UPDATE interventions SET poste_id = (SELECT id FROM postes WHERE nom = 'PC-SALLE-03') WHERE poste_id = 5;
+DELETE FROM postes WHERE id = 5;
+COMMIT;
+```
+
+• `BEGIN` (ou `START TRANSACTION`) ouvre la transaction ;
+• `COMMIT` valide tout d'un coup ;
+• `ROLLBACK` annule tout depuis le `BEGIN`.
+
+Une transaction respecte les propriétés **ACID** :
+
+| Propriété | Sens |
+|---|---|
+| Atomicité | tout est fait, ou rien |
+| Cohérence | la base passe d'un état valide à un autre (contraintes respectées) |
+| Isolation | les autres utilisateurs ne voient pas les modifications en cours |
+| Durabilité | une fois validées, les modifications survivent à une panne |
+
+Le filet de sécurité pour les manipulations à la main :
+
+```sql
+BEGIN;
+DELETE FROM interventions WHERE type = 'maintenance';
+SELECT COUNT(*) FROM interventions;   -- vérifier
+ROLLBACK;                             -- ou COMMIT si tout est bon
+```
+
+Hors transaction explicite, la plupart des SGBD sont en **validation automatique** (autocommit) : chaque instruction est validée dès qu'elle se termine. Attention aussi : dans MariaDB et MySQL, une instruction de structure (`CREATE`, `DROP`, `ALTER`) valide implicitement la transaction en cours ; PostgreSQL et SQLite permettent de l'annuler.
+
+### Les droits : GRANT et REVOKE
+
+SQLite n'a pas de comptes : quiconque peut lire le fichier lit la base (on protège alors le fichier avec les droits du système). Les SGBD serveurs (MariaDB, PostgreSQL, SQL Server) gèrent des **comptes** et des **privilèges**.
+
+Principe du **moindre privilège** : chaque compte reçoit uniquement ce dont il a besoin. L'application web n'a pas besoin de supprimer des tables ; un outil de statistiques n'a besoin que de lire.
+
+MariaDB :
+
+```sql
+CREATE USER 'app_parc'@'localhost' IDENTIFIED BY 'mot-de-passe-long-et-unique';
+GRANT SELECT, INSERT, UPDATE ON parc.* TO 'app_parc'@'localhost';
+CREATE USER 'stats'@'10.0.20.%' IDENTIFIED BY 'autre-mot-de-passe-long';
+GRANT SELECT ON parc.interventions TO 'stats'@'10.0.20.%';
+REVOKE UPDATE ON parc.* FROM 'app_parc'@'localhost';
+SHOW GRANTS FOR 'app_parc'@'localhost';
+```
+
+PostgreSQL :
+
+```sql
+CREATE ROLE app_parc LOGIN PASSWORD 'mot-de-passe-long-et-unique';
+GRANT SELECT, INSERT, UPDATE ON postes, interventions, utilisateurs TO app_parc;
+REVOKE UPDATE ON utilisateurs FROM app_parc;
+```
+
+Dans MariaDB, un compte est le couple **utilisateur + hôte d'origine** : `'stats'@'10.0.20.%'` ne peut se connecter que depuis le réseau 10.0.20.0/24. Évite `'%'` (toutes les origines) et n'utilise jamais le compte `root` dans une application.
+
+### À toi de jouer
+
+1. La page « historique d'un poste » de l'application lance souvent `SELECT ... FROM interventions WHERE poste_id = ? ORDER BY date_inter`. Quel index proposes-tu ?
+2. Tu dois supprimer un utilisateur et rendre ses postes non attribués. Écris la suite d'instructions protégée par une transaction (utilisateur 4).
+3. Crée dans MariaDB un compte `lecture_parc`, connecté uniquement depuis le serveur 10.0.20.15, qui ne peut que lire toute la base `parc`.
+
+### Correction
+
+```sql
+-- 1 : un index sur les deux colonnes, dans l'ordre du filtre puis du tri
+CREATE INDEX idx_interventions_poste_date ON interventions(poste_id, date_inter);
+
+-- 2
+BEGIN;
+UPDATE postes SET utilisateur_id = NULL WHERE utilisateur_id = 4;
+DELETE FROM utilisateurs WHERE id = 4;
+COMMIT;
+
+-- 3 (MariaDB)
+CREATE USER 'lecture_parc'@'10.0.20.15' IDENTIFIED BY 'un-mot-de-passe-long';
+GRANT SELECT ON parc.* TO 'lecture_parc'@'10.0.20.15';
+```
+
+1. Un index composé (poste_id, date_inter) sert à la fois au filtre et au tri. Un index sur poste_id seul suffit déjà à éviter le parcours complet.
+2. Si le `DELETE` échoue (une autre clé étrangère, par exemple), on fait `ROLLBACK` et les postes gardent leur utilisateur : rien n'est fait à moitié.
+3. `SELECT` seul, sur `parc.*`, depuis une seule adresse.
+"""
+
+    quiz {
+      pick: 5
+      question "Quel est le principal intérêt d’un index sur interventions(poste_id) ?" {
+        - "il empêche les doublons dans poste_id"
+        + "il évite de lire toute la table pour trouver les interventions d'un poste"
+        - "il trie définitivement la table par poste_id"
+        - "il remplace la clé étrangère"
+        explanation: "Un index permet une recherche directe au lieu d'un parcours complet. Il n'interdit pas les doublons (sauf index UNIQUE) et ne change ni l'ordre de stockage garanti ni les contraintes."
+      }
+
+      question "Quel est l’inconvénient d’ajouter un index sur chaque colonne ?" {
+        - "les SELECT deviennent plus lents"
+        - "les clés primaires ne fonctionnent plus"
+        + "la base grossit et chaque écriture doit mettre à jour tous les index"
+        - "les données ne peuvent plus être modifiées"
+        explanation: "Chaque INSERT, UPDATE ou DELETE met à jour les index concernés, et chaque index occupe de la place. On indexe les colonnes réellement utilisées dans les filtres, jointures et tris."
+      }
+
+      question "Que signifie SCAN interventions dans le résultat de EXPLAIN QUERY PLAN de SQLite ?" {
+        - "la requête utilise un index"
+        + "la table est lue en entier, ligne par ligne"
+        - "la table contient une erreur"
+        - "la requête a été annulée"
+        explanation: "SCAN indique un parcours complet de la table. Après création d'un index utile, SQLite affiche SEARCH ... USING INDEX."
+      }
+
+      question "Que fait ROLLBACK dans une transaction ouverte par BEGIN ?" {
+        - "il valide les modifications"
+        + "il annule toutes les modifications faites depuis BEGIN"
+        - "il annule seulement la dernière instruction"
+        - "il restaure la dernière sauvegarde du serveur"
+        explanation: "ROLLBACK annule l'ensemble des modifications de la transaction en cours. Une fois COMMIT exécuté, ROLLBACK ne peut plus rien annuler. Ce n'est pas une restauration de sauvegarde."
+      }
+
+      question "Quelle propriété ACID garantit qu’une transaction est faite entièrement ou pas du tout ?" {
+        + "l'atomicité"
+        - "la cohérence"
+        - "l'isolation"
+        - "la durabilité"
+        explanation: "Atomicité : tout ou rien. L'isolation concerne ce que voient les autres sessions, la durabilité la survie aux pannes après COMMIT, la cohérence le respect des contraintes."
+      }
+
+      question "En mode validation automatique (autocommit), quand un UPDATE devient-il définitif ?" {
+        - "à la fermeture de la connexion"
+        - "au prochain COMMIT explicite"
+        + "dès que l'instruction se termine sans erreur"
+        - "après la sauvegarde nocturne"
+        explanation: "En autocommit, chaque instruction est sa propre transaction, validée immédiatement. Pour pouvoir annuler, il faut ouvrir une transaction avec BEGIN avant."
+      }
+
+      question "Quelle commande MariaDB donne au compte app_parc le droit de lire et d’ajouter des lignes dans toute la base parc ?" {
+        - "GRANT ALL ON *.* TO 'app_parc'@'localhost';"
+        + "GRANT SELECT, INSERT ON parc.* TO 'app_parc'@'localhost';"
+        - "ALLOW SELECT, INSERT ON parc TO app_parc;"
+        - "GRANT READ, WRITE ON parc.* TO 'app_parc'@'localhost';"
+        explanation: "GRANT liste les privilèges SQL (SELECT, INSERT, UPDATE, DELETE…) puis la portée (parc.* = toutes les tables de la base parc). ALL ON *.* donne tout sur toutes les bases : contraire au moindre privilège. ALLOW et READ/WRITE n'existent pas."
+      }
+
+      question "Que retire REVOKE UPDATE ON parc.* au compte app_parc ?" {
+        - "le compte app_parc entier"
+        - "toutes les tables de la base parc"
+        + "le droit de modifier les lignes des tables de parc pour ce compte"
+        - "les modifications faites précédemment par ce compte"
+        explanation: "REVOKE retire un privilège accordé par GRANT. Le compte existe toujours avec ses autres droits, et les données déjà modifiées ne changent pas. Supprimer un compte se fait avec DROP USER."
+      }
+
+      question "Dans MariaDB, que représente le compte stats déclaré avec l’hôte 10.0.20.% ?" {
+        - "un utilisateur stats qui peut se connecter de partout"
+        - "un groupe de comptes nommés stats1, stats2…"
+        + "l'utilisateur stats, autorisé seulement depuis les adresses 10.0.20.x"
+        - "un compte réservé au serveur 10.0.20.0"
+        explanation: "Un compte MariaDB est le couple utilisateur et hôte. Le joker % de l'hôte couvre ici 10.0.20.0 à 10.0.20.255. 'stats'@'%' serait autorisé depuis n'importe où."
+      }
+
+      question "Pourquoi ne faut-il pas utiliser le compte root dans la configuration d’une application web ?" {
+        - "parce que root est plus lent"
+        - "parce que root ne peut pas lire les tables"
+        + "parce qu'en cas de faille, l'attaquant obtiendrait tous les droits sur toutes les bases"
+        - "parce que root ne peut se connecter que depuis la console"
+        explanation: "C'est le principe du moindre privilège : si l'application est compromise (injection SQL, fichier de configuration volé), les dégâts sont limités aux droits de son compte. Avec root, tout le serveur est exposé."
+      }
+
+      question "Comment protège-t-on l’accès à une base SQLite, qui n’a pas de comptes ?" {
+        - "avec GRANT SELECT sur le fichier"
+        + "avec les droits du système de fichiers sur le fichier .db"
+        - "avec PRAGMA foreign_keys = ON"
+        - "c'est impossible, toute base SQLite est publique"
+        explanation: "SQLite ne gère ni comptes ni GRANT : qui peut lire le fichier lit la base. On règle donc les permissions du fichier (chmod, chown sous Linux, ACL NTFS sous Windows)."
+      }
+    }
+  }
+
+  module "injection-sql" {
+    title: "Chapitre 8 : injection SQL et requêtes préparées"
+    duration: "35min"
+    content: """
+L'**injection SQL** apparaît quand un programme fabrique une requête en **collant** du texte saisi par l'utilisateur. Elle figure depuis des années dans le classement OWASP Top 10 (catégorie « Injection ») et permet, selon les cas, de lire toute la base, de contourner une authentification ou de modifier des données.
+
+Rappel légal : ces essais se font sur ta propre base de test. Tester une injection sur un site sans autorisation est un délit (articles 323-1 et suivants du Code pénal).
+
+### Le code vulnérable
+
+Un petit outil Python cherche un utilisateur par son nom :
+
+```python
+nom = input("Nom : ")
+requete = "SELECT nom, prenom FROM utilisateurs WHERE nom = '" + nom + "'"
+print(conn.execute(requete).fetchall())
+```
+
+Avec `Martin`, la requête est `... WHERE nom = 'Martin'`. Tout va bien.
+
+Avec `' OR '1'='1`, la chaîne devient :
+
+```sql
+SELECT nom, prenom FROM utilisateurs WHERE nom = '' OR '1'='1'
+```
+
+L'apostrophe saisie a **fermé la chaîne** ; la suite est lue comme du code SQL. `'1'='1'` est toujours vrai : la requête renvoie tous les utilisateurs. Sur un formulaire de connexion construit de la même façon, c'est l'accès sans mot de passe.
+
+Le problème n'est pas l'apostrophe : c'est le **mélange du code et des données** dans une même chaîne.
+
+### La solution : les requêtes préparées
+
+Une **requête préparée** (requête paramétrée, prepared statement) envoie au SGBD le texte de la requête avec des **emplacements** (`?`, `%s` ou `:nom` selon la bibliothèque), puis les valeurs **à part**. Le SGBD analyse la requête avant de connaître les valeurs : une valeur ne peut jamais devenir du code.
+
+Python (module `sqlite3` de la bibliothèque standard) :
+
+```python
+nom = input("Nom : ")
+lignes = conn.execute(
+    "SELECT nom, prenom FROM utilisateurs WHERE nom = ?",
+    (nom,)
+).fetchall()
+```
+
+Avec `' OR '1'='1`, le SGBD cherche un utilisateur dont le nom est littéralement `' OR '1'='1` : résultat vide.
+
+PHP avec PDO :
+
+```php
+$stmt = $pdo->prepare('SELECT nom, prenom FROM utilisateurs WHERE nom = :nom');
+$stmt->execute(['nom' => $_GET['nom']]);
+$lignes = $stmt->fetchAll();
+```
+
+C'est la **défense principale** recommandée par l'OWASP. Elle s'applique à toutes les valeurs : texte, nombres, dates.
+
+### Ce que les paramètres ne couvrent pas
+
+Un emplacement remplace une **valeur**, jamais un nom de table, de colonne ou un mot-clé comme `ASC`/`DESC`. Pour un tri choisi par l'utilisateur, on compare à une **liste autorisée** (allow-list) :
+
+```python
+colonnes_triables = {"nom": "nom", "salle": "salle", "achat": "date_achat"}
+colonne = colonnes_triables.get(choix, "nom")   # valeur inconnue -> tri par nom
+requete = "SELECT nom, salle FROM postes ORDER BY " + colonne
+```
+
+Seules des chaînes écrites par le développeur entrent dans la requête.
+
+### Les défenses en profondeur
+
+| Mesure | Effet |
+|---|---|
+| Requêtes préparées partout | supprime la cause |
+| Liste autorisée pour les noms de colonnes et les tris | couvre ce que les paramètres ne peuvent pas |
+| Compte de base de données à privilèges minimaux (chapitre 7) | limite les dégâts si une faille existe |
+| Messages d'erreur génériques pour l'utilisateur | n'affiche pas la structure de la base |
+| Mises à jour de l'application et du SGBD | corrige les failles connues |
+
+Échapper soi-même les apostrophes (remplacer `'` par `''`) est fragile : il suffit d'un oubli, d'un encodage particulier ou d'un champ numérique sans apostrophes. L'OWASP le déconseille comme défense principale.
+
+### Repérer le motif dans du code
+
+Signes d'alerte : `+`, `.`, `f"..."`, `format(...)`, `sprintf` ou `${...}` qui insèrent une variable dans une chaîne contenant `SELECT`, `INSERT`, `UPDATE`, `DELETE` ou `WHERE`.
+
+### À toi de jouer
+
+1. Ce code PHP est-il vulnérable ? `$sql = "SELECT * FROM postes WHERE id = " . $_GET['id'];` Donne une valeur de `id` qui afficherait tous les postes.
+2. Réécris-le avec PDO et une requête préparée.
+3. Pourquoi ce code Python reste-t-il dangereux malgré l'apparence ? `conn.execute(f"SELECT * FROM postes WHERE nom = '{nom}'")`
+4. Un développeur veut paramétrer le nom de la table : `conn.execute("SELECT * FROM ?", (table,))`. Que se passe-t-il, et que proposes-tu ?
+
+### Correction
+
+1. Oui. Avec `id` = `0 OR 1=1`, la requête devient `SELECT * FROM postes WHERE id = 0 OR 1=1` : tous les postes. Pas besoin d'apostrophe, la valeur est numérique.
+2. Requête préparée :
+
+```php
+$stmt = $pdo->prepare('SELECT * FROM postes WHERE id = :id');
+$stmt->execute(['id' => $_GET['id']]);
+```
+
+3. Une f-string colle la valeur dans le texte avant l'envoi : c'est exactement de la concaténation. Il faut `conn.execute("SELECT * FROM postes WHERE nom = ?", (nom,))`.
+4. L'exécution échoue (erreur de syntaxe) : un paramètre ne peut pas remplacer un nom de table. On choisit la table dans une liste autorisée écrite dans le code, et on refuse toute autre valeur.
+"""
+
+    codeblock "python" {
+      title: "demo_injection.py : comparer les deux versions sur parc.db (python3 demo_injection.py)"
+      code: """
+import sqlite3
+
+conn = sqlite3.connect("parc.db")
+saisie = "' OR '1'='1"
+
+# Version vulnérable : la saisie est collée dans la requête
+vulnerable = "SELECT nom FROM utilisateurs WHERE nom = '" + saisie + "'"
+print("concaténation :", conn.execute(vulnerable).fetchall())
+# concaténation : [('Martin',), ('Bernard',), ('Petit',), ('Robert',)]
+
+# Version sûre : la saisie est envoyée comme une valeur
+print("préparée :", conn.execute(
+    "SELECT nom FROM utilisateurs WHERE nom = ?", (saisie,)
+).fetchall())
+# préparée : []
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelle est la cause d’une injection SQL ?" {
+        - "un mot de passe de base de données trop court"
+        + "une saisie de l'utilisateur collée directement dans le texte d'une requête"
+        - "l'absence d'index sur la table"
+        - "l'utilisation de SQLite au lieu d'un serveur"
+        explanation: "L'injection vient du mélange code et données : la saisie, collée dans la chaîne, peut fermer une apostrophe et ajouter du SQL. Les mots de passe et les index n'ont rien à voir ; tous les SGBD sont concernés."
+      }
+
+      question "Que renvoie une requête dont le WHERE est « nom vide OR 1=1 » ?" {
+        - "aucune ligne"
+        - "une erreur de syntaxe"
+        + "toutes les lignes, car '1'='1' est toujours vrai"
+        - "seulement les lignes dont le nom est vide"
+        explanation: "La condition est vraie pour chaque ligne grâce au OR avec une égalité toujours vraie. C'est l'exemple classique de contournement d'un filtre ou d'une authentification."
+      }
+
+      question "Quelle est la défense principale contre l’injection SQL selon l’OWASP ?" {
+        - "remplacer les apostrophes par deux apostrophes"
+        - "cacher les messages d'erreur"
+        - "limiter la longueur des champs du formulaire"
+        + "les requêtes préparées (paramétrées)"
+        explanation: "Avec une requête préparée, la structure est analysée avant de recevoir les valeurs, qui ne peuvent plus devenir du code. Échapper, cacher les erreurs ou limiter la longueur réduisent le risque sans supprimer la cause."
+      }
+
+      question "Quelle ligne Python est protégée contre l’injection ?" {
+        - "conn.execute(f\"SELECT * FROM postes WHERE nom = '{nom}'\")"
+        - "conn.execute(\"SELECT * FROM postes WHERE nom = '%s'\" % nom)"
+        + "conn.execute(\"SELECT * FROM postes WHERE nom = ?\", (nom,))"
+        - "conn.execute(\"SELECT * FROM postes WHERE nom = '\" + nom + \"'\")"
+        explanation: "Seule la troisième envoie la valeur à part, via l'emplacement ?. Les f-strings, l'opérateur % et le + fabriquent tous la requête par concaténation avant l'envoi."
+      }
+
+      question "Le code PHP qui colle $_GET[id] après WHERE id = est-il vulnérable, alors qu’il n’y a pas d’apostrophes ?" {
+        - "non, sans apostrophes l'injection est impossible"
+        - "non, car id est une clé primaire"
+        + "oui, une valeur comme 0 OR 1=1 ajoute une condition toujours vraie"
+        - "oui, mais seulement avec SQLite"
+        explanation: "Dans un champ numérique, l'attaquant n'a même pas besoin de fermer une chaîne. Toute concaténation est dangereuse, quel que soit le type de la valeur ou le SGBD."
+      }
+
+      question "Peut-on mettre un nom de colonne dans un emplacement de requête préparée (ORDER BY ?) ?" {
+        - "oui, c'est même recommandé"
+        + "non, un paramètre ne remplace qu'une valeur ; on choisit la colonne dans une liste autorisée"
+        - "oui, à condition d'échapper les apostrophes"
+        - "non, il faut alors concaténer directement la saisie"
+        explanation: "Les emplacements ne peuvent contenir que des valeurs. Pour un nom de colonne ou un sens de tri, on compare la saisie à une liste de choix écrits dans le code. Concaténer la saisie brute recrée la faille."
+      }
+
+      question "En quoi un compte de base à privilèges minimaux aide-t-il face à l’injection ?" {
+        - "il empêche l'injection de se produire"
+        + "il limite ce qu'un attaquant peut faire si une injection existe"
+        - "il chiffre les requêtes envoyées"
+        - "il remplace les requêtes préparées"
+        explanation: "C'est une défense en profondeur : si l'application ne peut que lire certaines tables, une injection ne permettra ni de supprimer des tables ni de lire les autres bases. La cause doit quand même être corrigée par des requêtes préparées."
+      }
+
+      question "Pourquoi échapper soi-même les apostrophes est-il une défense fragile ?" {
+        - "parce que SQL n'accepte pas les apostrophes doublées"
+        - "parce que c'est plus lent qu'une requête préparée"
+        + "parce qu'un seul oubli, un champ numérique ou un encodage particulier suffit à contourner la protection"
+        - "parce que cela modifie les données stockées"
+        explanation: "L'échappement dépend du développeur à chaque endroit et du contexte (texte, nombre, encodage). Les requêtes préparées traitent toutes les valeurs de la même façon, sans exception à oublier."
+      }
+
+      question "Lequel de ces signes dans un code doit faire penser à une injection SQL ?" {
+        - "une requête qui contient un ORDER BY"
+        - "l'utilisation de la méthode prepare()"
+        - "une requête qui utilise un ?"
+        + "une variable insérée par + ou par une f-string dans une chaîne contenant WHERE"
+        explanation: "L'insertion d'une variable dans le texte d'une requête est le motif à repérer. prepare() et les emplacements ? sont au contraire les signes d'une requête paramétrée."
+      }
+
+      question "Dans le module Python sqlite3, quel emplacement utilise-t-on pour un paramètre ?" {
+        + "?"
+        - "$1"
+        - "{0}"
+        - "%d"
+        explanation: "sqlite3 accepte ? (style qmark) et :nom (style named). $1 est la syntaxe native de PostgreSQL ; {0} est un format de chaîne Python, donc une concaténation déguisée."
+      }
+
+      question "Que se passe-t-il quand la saisie de l’attaquant (apostrophe, OR, 1=1) est envoyée comme paramètre d’une requête préparée ?" {
+        - "toutes les lignes sont renvoyées"
+        - "la requête provoque une erreur de syntaxe"
+        + "le SGBD cherche un nom égal à ce texte exact et ne trouve rien"
+        - "la base est verrouillée"
+        explanation: "La valeur est traitée comme un simple texte, apostrophes comprises. Aucun utilisateur ne porte ce nom : le résultat est vide, comme le montre le script de démonstration."
+      }
+    }
+  }
+
+  module "synthese-parc" {
+    title: "Chapitre 9 : synthèse, la base du parc informatique"
+    duration: "60min"
+    content: """
+Tu vas construire de bout en bout la base qui suit le parc informatique d'un lycée : les **postes**, les **utilisateurs** et les **interventions** du service informatique. Tout se fait avec SQLite dans un dossier de travail ; les commandes sont identiques sous Debian, Ubuntu et Windows (sqlite3.exe téléchargé sur sqlite.org).
+
+### Étape 1 : le modèle
+
+Besoins exprimés :
+• chaque poste a un nom unique, une salle, un système, une quantité de mémoire, une date d'achat ;
+• un poste peut être attribué à un utilisateur (ou à personne) ; un utilisateur peut avoir plusieurs postes ;
+• chaque intervention concerne un seul poste ; un poste peut en avoir beaucoup ;
+• on veut savoir quel technicien est intervenu.
+
+Modèle retenu :
+
+| Table | Colonnes | Clés |
+|---|---|---|
+| utilisateurs | id, nom, prenom, service, email | PK id ; email UNIQUE |
+| postes | id, nom, salle, os, ram_go, date_achat, utilisateur_id | PK id ; nom UNIQUE ; FK utilisateur_id vers utilisateurs |
+| interventions | id, poste_id, date_inter, type, description, duree_min, technicien | PK id ; FK poste_id vers postes |
+
+### Étape 2 : créer la base
+
+Reprends le script `parc.sql` du chapitre 2 et ajoute à `interventions` la colonne `technicien VARCHAR(50) NOT NULL DEFAULT 'non renseigné'`. Ajoute les données d'exemple du chapitre 3 et un index :
+
+```sql
+CREATE INDEX idx_interventions_poste ON interventions(poste_id);
+```
+
+```bash
+sqlite3 parc.db < parc.sql
+sqlite3 parc.db ".tables"
+# interventions  postes  utilisateurs
+```
+
+Vérifie les contraintes en essayant volontairement des données invalides (poste en double, mémoire à 0, intervention sur le poste 99 avec `PRAGMA foreign_keys = ON;`). Chaque essai doit être refusé.
+
+### Étape 3 : les requêtes du service
+
+Écris chaque requête, exécute-la et compare au résultat attendu.
+
+R1. Inventaire : nom, salle et utilisateur (prénom nom) de chaque poste, y compris les postes non attribués, triés par salle puis nom.
+
+R2. Les postes à remplacer : achetés avant le 1er janvier 2021 ou avec moins de 8 Go.
+
+R3. Le tableau de bord : par poste, nombre d'interventions et temps total, postes sans intervention compris, du plus coûteux au moins coûteux.
+
+R4. Les salles qui ont au moins 2 postes Windows.
+
+R5. Les postes qui ont eu au moins 2 pannes.
+
+R6. Remplacement de PC-SALLE-02 par PC-SALLE-03 dans une transaction (nouvel ordinateur, historique transféré, ancien supprimé).
+
+### Étape 4 : les droits et l'application
+
+• Si la base passe sur MariaDB : un compte `app_parc` limité à `SELECT, INSERT, UPDATE` sur `parc.*`, depuis le seul serveur web.
+• Le formulaire de recherche d'un poste utilise une requête préparée.
+
+### À toi de jouer
+
+Réalise les étapes 2 à 4. Pour l'étape 4, écris la fonction Python `chercher_poste(conn, nom)` qui renvoie la salle et l'OS d'un poste.
+
+### Correction
+
+```sql
+-- R1
+SELECT p.salle, p.nom, u.prenom || ' ' || u.nom AS utilisateur
+FROM postes p
+LEFT JOIN utilisateurs u ON p.utilisateur_id = u.id
+ORDER BY p.salle, p.nom;
+-- 6 lignes ; PC-ADM-02 et PC-SALLE-02 ont un utilisateur NULL
+
+-- R2
+SELECT nom, date_achat, ram_go FROM postes
+WHERE date_achat < '2021-01-01' OR ram_go < 8;
+-- PC-VS-01, PC-SALLE-01, PC-SALLE-02
+
+-- R3
+SELECT p.nom, COUNT(i.id) AS nb, COALESCE(SUM(i.duree_min), 0) AS total_min
+FROM postes p
+LEFT JOIN interventions i ON i.poste_id = p.id
+GROUP BY p.id, p.nom
+ORDER BY total_min DESC, p.nom;
+-- PC-SALLE-02 2 120 ; PC-VS-01 3 80 ; PC-ADM-01 1 60 ; puis trois postes à 0
+
+-- R4
+SELECT salle, COUNT(*) AS nb FROM postes
+WHERE os LIKE 'Windows%'
+GROUP BY salle
+HAVING COUNT(*) >= 2;
+-- B12 2
+
+-- R5
+SELECT p.nom, COUNT(*) AS pannes
+FROM interventions i
+INNER JOIN postes p ON i.poste_id = p.id
+WHERE i.type = 'panne'
+GROUP BY p.id, p.nom
+HAVING COUNT(*) >= 2;
+-- PC-VS-01 2
+
+-- R6
+BEGIN;
+INSERT INTO postes (nom, salle, os, ram_go, date_achat)
+  VALUES ('PC-SALLE-03', 'C21', 'Debian 12', 16, '2026-11-02');
+UPDATE interventions
+  SET poste_id = (SELECT id FROM postes WHERE nom = 'PC-SALLE-03')
+  WHERE poste_id = (SELECT id FROM postes WHERE nom = 'PC-SALLE-02');
+DELETE FROM postes WHERE nom = 'PC-SALLE-02';
+COMMIT;
+```
+
+`||` est l'opérateur de concaténation de chaînes en SQL standard (SQLite, PostgreSQL) ; MariaDB utilise `CONCAT(u.prenom, ' ', u.nom)`.
+
+Fonction de recherche :
+
+```python
+def chercher_poste(conn, nom):
+    return conn.execute(
+        "SELECT salle, os FROM postes WHERE nom = ?", (nom,)
+    ).fetchone()
+```
+
+Points de contrôle :
+• R2 : PC-SALLE-01 (2020) est pris par la date, PC-SALLE-02 par la date et la mémoire, PC-VS-01 par la date ;
+• R3 : `COUNT(i.id)` et `COALESCE` donnent bien 0 pour les postes jamais dépannés ;
+• R6 : en cas d'erreur entre `BEGIN` et `COMMIT`, `ROLLBACK` laisse le parc intact ; après `COMMIT`, l'historique des pannes est rattaché au nouveau poste ;
+• la recherche ne concatène jamais la saisie.
+
+### Pour aller plus loin
+• ISO/IEC 9075, Information technology, Database languages SQL, ISO : https://www.iso.org/standard/76583.html
+• SQL As Understood By SQLite et SQLite Foreign Key Support, SQLite : https://www.sqlite.org/lang.html et https://www.sqlite.org/foreignkeys.html
+• Documentation PostgreSQL, chapitres SQL Language et GRANT, PostgreSQL Global Development Group : https://www.postgresql.org/docs/current/
+• Documentation MariaDB Server, CREATE USER et GRANT, MariaDB Foundation : https://mariadb.com/kb/en/grant/
+• SQL Injection Prevention Cheat Sheet et Query Parameterization Cheat Sheet, OWASP : https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+• Module sqlite3, documentation Python, Python Software Foundation : https://docs.python.org/3/library/sqlite3.html
+"""
+
+    quiz {
+      pick: 10
+      question "Dans la base du parc, où se trouve la clé étrangère qui relie une intervention à son poste ?" {
+        - "postes.intervention_id"
+        + "interventions.poste_id"
+        - "utilisateurs.poste_id"
+        - "dans une table de liaison postes_interventions"
+        explanation: "Un poste a plusieurs interventions et une intervention concerne un seul poste : relation un à plusieurs, clé étrangère du côté « plusieurs ». Une table de liaison ne sert que pour le plusieurs à plusieurs."
+      }
+
+      question "Quelle contrainte empêche deux postes de porter le nom PC-ADM-01 ?" {
+        - "NOT NULL sur nom"
+        - "PRIMARY KEY sur id"
+        + "UNIQUE sur nom"
+        - "CHECK (nom <> '')"
+        explanation: "UNIQUE interdit les doublons dans la colonne nom. La clé primaire porte sur id, qui est différent pour chaque poste même si les noms se répètent. NOT NULL interdit seulement l'absence de valeur."
+      }
+
+      question "Pourquoi R1 utilise-t-elle LEFT JOIN et non INNER JOIN ?" {
+        - "parce que LEFT JOIN est plus rapide"
+        + "pour garder les postes non attribués dans l'inventaire"
+        - "pour éviter les doublons d'utilisateurs"
+        - "parce que INNER JOIN ne fonctionne pas avec ORDER BY"
+        explanation: "INNER JOIN ferait disparaître PC-ADM-02 et PC-SALLE-02, qui n'ont pas d'utilisateur. Un inventaire doit lister tout le matériel : LEFT JOIN garde tous les postes et met NULL pour l'utilisateur absent."
+      }
+
+      question "Combien de lignes renvoie R2 (achetés avant 2021 ou moins de 8 Go) sur les données d’exemple ?" {
+        - "1"
+        - "2"
+        + "3"
+        - "4"
+        explanation: "PC-VS-01 (2019), PC-SALLE-01 (2020) et PC-SALLE-02 (2018, 4 Go). PC-SALLE-02 vérifie les deux conditions mais n'apparaît qu'une fois : OR ne duplique pas les lignes."
+      }
+
+      question "Dans R3, quel total affiche PC-ADM-02, qui n’a jamais eu d’intervention ?" {
+        - "NULL"
+        + "0"
+        - "1"
+        - "le poste n'apparaît pas"
+        explanation: "Le LEFT JOIN garde le poste avec des colonnes d'intervention NULL ; SUM donne NULL et COALESCE le transforme en 0. Avec un INNER JOIN, le poste n'apparaîtrait pas du tout."
+      }
+
+      question "Dans R4, pourquoi la condition COUNT(*) >= 2 est-elle dans HAVING ?" {
+        - "parce que HAVING est obligatoire avec GROUP BY"
+        - "parce que WHERE ne peut pas contenir de nombre"
+        + "parce qu'elle porte sur le nombre de postes par groupe, calculé après GROUP BY"
+        - "parce que LIKE et COUNT ne peuvent pas être dans la même clause"
+        explanation: "WHERE filtre les lignes (ici, les postes Windows) avant le regroupement ; le nombre par salle n'existe qu'après GROUP BY, d'où HAVING. HAVING reste facultatif quand on ne filtre pas les groupes."
+      }
+
+      question "Que renvoie R5 (postes ayant eu au moins 2 pannes) sur les données d’exemple ?" {
+        + "PC-VS-01 avec 2 pannes"
+        - "PC-SALLE-02 avec 2 pannes"
+        - "PC-VS-01 avec 3 pannes"
+        - "aucune ligne"
+        explanation: "PC-VS-01 a 3 interventions dont 2 pannes (Écran noir, Disque plein) ; la troisième est une maintenance, écartée par le WHERE. PC-SALLE-02 a une seule panne et une maintenance."
+      }
+
+      question "Pourquoi R6 est-elle écrite dans une transaction ?" {
+        - "parce qu'un INSERT est interdit hors transaction"
+        - "pour rendre les trois instructions plus rapides"
+        + "pour que le remplacement soit fait en entier ou pas du tout"
+        - "pour que les autres utilisateurs voient chaque étape au fur et à mesure"
+        explanation: "Si une instruction échoue (nom déjà pris, coupure), ROLLBACK évite un parc avec deux postes ou un historique orphelin. L'isolation fait au contraire que les autres ne voient pas les étapes intermédiaires."
+      }
+
+      question "Dans R6, que se passerait-il si on exécutait le DELETE avant l’UPDATE, avec les clés étrangères actives ?" {
+        - "le DELETE réussirait et les interventions seraient perdues sans erreur"
+        + "le DELETE serait refusé, car des interventions référencent encore PC-SALLE-02"
+        - "les interventions seraient automatiquement rattachées à PC-SALLE-03"
+        - "la transaction serait validée automatiquement"
+        explanation: "Sans ON DELETE CASCADE, la base refuse de supprimer un poste encore référencé (FOREIGN KEY constraint failed). Il faut d'abord déplacer l'historique, puis supprimer. Rien n'est rattaché automatiquement."
+      }
+
+      question "Quel index accélère la page « historique d’un poste » (WHERE poste_id = ?) ?" {
+        - "CREATE INDEX idx_postes_nom ON postes(nom);"
+        + "CREATE INDEX idx_interventions_poste ON interventions(poste_id);"
+        - "CREATE INDEX idx_interventions_id ON interventions(id);"
+        - "CREATE INDEX idx_utilisateurs_service ON utilisateurs(service);"
+        explanation: "La requête filtre interventions sur poste_id : c'est cette colonne qu'il faut indexer. id est déjà indexé comme clé primaire ; les deux autres index portent sur des tables ou colonnes non utilisées par ce filtre."
+      }
+
+      question "Quel compte MariaDB respecte le moindre privilège pour l’application du parc ?" {
+        - "root avec un mot de passe long"
+        - "'app_parc'@'%' avec GRANT ALL ON *.*"
+        + "'app_parc'@'adresse-du-serveur-web' avec GRANT SELECT, INSERT, UPDATE ON parc.*"
+        - "'app_parc'@'localhost' avec GRANT DROP ON parc.*"
+        explanation: "Le compte ne peut se connecter que depuis le serveur web et n'a que les droits utiles à l'application, sur la seule base parc. root ou ALL ON *.* donnent tout ; DROP n'est pas utile à une application de suivi."
+      }
+
+      question "Quelle version de chercher_poste est protégée contre l’injection ?" {
+        - "conn.execute(\"SELECT salle, os FROM postes WHERE nom = '\" + nom + \"'\")"
+        - "conn.execute(f\"SELECT salle, os FROM postes WHERE nom = '{nom}'\")"
+        - "conn.execute(\"SELECT salle, os FROM postes WHERE nom = '%s'\" % nom)"
+        + "conn.execute(\"SELECT salle, os FROM postes WHERE nom = ?\", (nom,))"
+        explanation: "Seule la version avec l'emplacement ? et la valeur passée à part est une requête préparée. Les trois autres collent la saisie dans le texte de la requête."
+      }
+
+      question "Que fait l’opérateur || dans u.prenom || u.nom (SQLite, PostgreSQL) ?" {
+        - "un OU logique entre les colonnes"
+        + "il met bout à bout les chaînes de caractères"
+        - "il renvoie la première valeur non NULL"
+        - "il compare les deux colonnes"
+        explanation: "|| est la concaténation de chaînes en SQL standard : Léa Martin. Dans MariaDB et MySQL, || est par défaut un OU logique, d'où l'usage de CONCAT(). La première valeur non NULL, c'est COALESCE."
+      }
+
+      question "Une intervention est insérée pour le poste 99, qui n’existe pas, et SQLite l’accepte. Que manque-t-il ?" {
+        - "un index sur poste_id"
+        - "une transaction autour de l'INSERT"
+        - "une contrainte UNIQUE sur poste_id"
+        + "PRAGMA foreign_keys = ON sur la connexion"
+        explanation: "SQLite ne vérifie les clés étrangères que si le PRAGMA est activé sur la connexion. Un index ou une transaction ne contrôlent pas l'existence du poste ; UNIQUE sur poste_id interdirait plusieurs interventions par poste."
+      }
+
+      question "Quelle requête compte les interventions faites en octobre 2026 ?" {
+        - "SELECT COUNT(*) FROM interventions WHERE date_inter = '2026-10';"
+        + "SELECT COUNT(*) FROM interventions WHERE date_inter BETWEEN '2026-10-01' AND '2026-10-31';"
+        - "SELECT COUNT(*) FROM interventions GROUP BY '2026-10';"
+        - "SELECT SUM(date_inter) FROM interventions WHERE date_inter > '2026-10-01';"
+        explanation: "BETWEEN avec les bornes du mois (comprises) sélectionne les dates d'octobre : 3 interventions (01, 03 et 15). L'égalité avec '2026-10' ne correspond à aucune date complète ; additionner des dates n'a pas de sens."
+      }
+
+      question "Que vaut SELECT COUNT(*) FROM postes WHERE utilisateur_id IS NOT NULL; sur les données d’exemple ?" {
+        - "2"
+        - "6"
+        + "4"
+        - "0"
+        explanation: "Quatre postes sont attribués (à Hugo Bernard, Léa Martin, Inès Petit et Yanis Robert) ; deux ne le sont pas. Le résultat équivaut à COUNT(utilisateur_id)."
+      }
+
+      question "Un technicien lance UPDATE interventions SET technicien = ... sans WHERE, dans une transaction ouverte par BEGIN. Que doit-il faire ?" {
+        - "COMMIT, puis corriger ligne par ligne"
+        + "ROLLBACK, puis réécrire l'instruction avec le bon WHERE"
+        - "fermer le terminal, la modification sera perdue de toute façon dans tous les cas"
+        - "lancer DELETE FROM interventions pour repartir de zéro"
+        explanation: "Tant que la transaction n'est pas validée, ROLLBACK annule tout. COMMIT rendrait l'erreur définitive. Fermer la connexion annule en général une transaction ouverte, mais compter dessus n'est pas une méthode."
+      }
+
+      question "Le service veut la liste des utilisateurs qui ont au moins un poste, sans doublon. Quelle requête convient ?" {
+        - "SELECT u.nom FROM utilisateurs u LEFT JOIN postes p ON p.utilisateur_id = u.id;"
+        + "SELECT DISTINCT u.nom, u.prenom FROM utilisateurs u INNER JOIN postes p ON p.utilisateur_id = u.id;"
+        - "SELECT u.nom FROM utilisateurs u WHERE u.id NOT IN (SELECT utilisateur_id FROM postes);"
+        - "SELECT nom, prenom FROM utilisateurs;"
+        explanation: "INNER JOIN garde les utilisateurs qui ont au moins un poste et DISTINCT retire les doublons si quelqu'un en a plusieurs. LEFT JOIN garderait aussi ceux sans poste ; NOT IN donnerait l'inverse (et la sous-requête contient des NULL)."
+      }
+
+      question "Pourquoi la colonne technicien a-t-elle NOT NULL et une valeur par défaut (non renseigné) ?" {
+        - "pour empêcher la saisie d'un nom de technicien"
+        - "pour en faire une clé étrangère"
+        + "pour que la valeur soit toujours présente, même si l'application ne la fournit pas"
+        - "pour indexer automatiquement la colonne"
+        explanation: "DEFAULT remplit la colonne quand l'INSERT ne la cite pas, NOT NULL interdit un NULL explicite. Les statistiques par technicien n'ont ainsi jamais de trou. Aucune des deux n'indexe la colonne."
+      }
+
+      question "Avec quelle commande sauvegarder une base MariaDB avant une modification de structure ?" {
+        - "DROP DATABASE parc;"
+        - "COMMIT;"
+        + "mysqldump (ou mariadb-dump) suivi du nom de la base"
+        - "GRANT BACKUP ON parc.*"
+        explanation: "mysqldump (mariadb-dump dans les versions récentes) exporte la base en un fichier SQL qu'on peut rejouer. Pour SQLite, on utilise .backup ; pour PostgreSQL, pg_dump. COMMIT valide une transaction mais ne sauvegarde rien ailleurs."
+      }
+    }
+  }
+}
