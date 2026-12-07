@@ -1,6 +1,28 @@
-# T2Wiki — le wiki pédagogique de TUTODECODE
+<div align="center">
 
-**Français** · [English](#english)
+<a href="https://tutodecode.org"><img src="static/logos/tutodecode.png" width="112" height="112" alt="T2Wiki"></a>
+
+<h1>TUTODECODE / T2Wiki</h1>
+
+<p><a href="#">Français</a> · <a href="#english">English</a></p>
+
+<p><strong>Apprendre. Construire. Comprendre.</strong></p>
+
+<p>Le wiki pédagogique de l'association TUTODECODE : un site statique, 100 % hors ligne, qui explique chaque logiciel et chaque notion.</p>
+
+<p>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/TUTODECODE-FR/T2Wiki?style=flat-square&labelColor=000000&color=F5EBDA" alt="Licence"></a>
+<a href="https://github.com/TUTODECODE-FR/T2Wiki/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/TUTODECODE-FR/T2Wiki/build.yml?style=flat-square&label=build&labelColor=000000&color=F5EBDA" alt="Build"></a>
+</p>
+
+<p>
+<a href="https://tutodecode.org">tutodecode.org</a> ·
+<a href="https://github.com/TUTODECODE-FR/T2DECODE">T2DECODE</a> ·
+<a href="https://github.com/TUTODECODE-FR/T2C-Phantom">T2C Phantom</a> ·
+<a href="CONTRIBUTING.md">Contribuer</a>
+</p>
+
+</div>
 
 **T2Wiki** est le wiki de l'association **TUTODECODE** (association loi 1901, SIREN 102 763 133, RNA W134011896). Il explique chaque logiciel de l'association à la manière d'un article d'encyclopédie, référence tous les cours de l'application [T2DECODE](https://github.com/TUTODECODE-FR/T2DECODE) et relie entre elles des fiches de notions (réseau pair-à-pair, chiffrement, DNS, Linux…).
 
@@ -71,4 +93,10 @@ Build it with `python3 build.py` (Python 3.9+, no dependency); output goes to `s
 
 ---
 
-© Association TUTODECODE — fondée et présidée par Maxime MARTIN CIVET.
+<div align="center">
+<sub>
+© 2026 Association TUTODECODE · loi 1901 · SIREN 102 763 133 · RNA W134011896 · Saint-Victoret (13)<br>
+Fondée et présidée par Maxime MARTIN CIVET · <a href="https://tutodecode.org">tutodecode.org</a> · <a href="https://github.com/TUTODECODE-FR">GitHub</a><br>
+<strong>Apprendre. Construire. Comprendre.</strong>
+</sub>
+</div>
