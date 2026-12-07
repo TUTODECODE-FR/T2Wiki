@@ -1,0 +1,2584 @@
+tdc-version: 2
+type: course
+
+course "rust-intro" {
+  title: "Introduction à Rust"
+  description: """
+Ce cours t'apprend à écrire de vrais petits programmes en Rust, un langage compilé qui protège la mémoire sans ramasse-miettes. Il s'adresse aux élèves de BTS SIO (SLAM et SISR), BTS CIEL et BUT informatique qui savent déjà programmer dans un autre langage (Python, C, Java, JavaScript) et veulent comprendre pourquoi Rust est de plus en plus choisi pour les outils système, réseau et de sécurité.
+
+À la fin, tu sauras :
+• installer la chaîne d'outils avec rustup et piloter un projet avec cargo (build, run, check, fmt, clippy, test) ;
+• déclarer des variables, choisir les bons types numériques et prévoir les dépassements ;
+• écrire des fonctions, des conditions, des boucles et des match en profitant du fait qu'ils sont des expressions ;
+• expliquer la propriété (ownership), le déplacement (move) et les emprunts (& et &mut), et lire les erreurs du compilateur qui s'y rapportent ;
+• modéliser des données avec des struct et des enum, et traiter les absences et les erreurs avec Option, Result et l'opérateur ? ;
+• manipuler Vec, String et HashMap, et utiliser les itérateurs ;
+• définir et implémenter des traits, écrire des fonctions génériques ;
+• écrire des tests unitaires et construire un petit outil en ligne de commande qui analyse un journal SSH.
+
+Chaque chapitre contient un exercice pratique corrigé à faire dans un projet cargo, et une banque de questions tirées au hasard.
+
+Prérequis : savoir programmer dans au moins un langage (variables, fonctions, boucles, tableaux), utiliser un terminal (cd, ls ou dir, lancer une commande). Notions de mémoire (pile, tas) utiles mais rappelées.
+"""
+  category: "programming"
+  level: "advanced"
+  duration: "7h"
+  icon: "Code"
+  keywords: ["rust", "cargo", "rustup", "ownership", "propriété", "emprunt", "borrow checker", "option", "result", "trait", "générique", "vec", "hashmap", "itérateur", "tests", "clippy", "ligne de commande"]
+
+  module "pourquoi-rust-outils" {
+    title: "Chapitre 1 : pourquoi Rust, rustup et cargo"
+    duration: "35min"
+    content: """
+### Le problème que Rust veut résoudre
+Les langages C et C++ sont rapides et donnent un contrôle total sur la mémoire. Le prix à payer : c'est au programmeur de libérer chaque bloc alloué, de ne jamais lire après la fin d'un tableau, de ne jamais réutiliser un pointeur vers une zone déjà libérée. Une seule erreur suffit à créer une faille. Microsoft a indiqué en 2019 qu'environ **70 %** des vulnérabilités qu'il corrige et qui reçoivent un identifiant CVE viennent de problèmes de **sécurité mémoire** (dépassement de tampon, utilisation après libération, double libération).
+
+Les langages comme Java, Python ou Go évitent ces erreurs avec un **ramasse-miettes** (garbage collector) : un mécanisme qui, pendant l'exécution, cherche la mémoire qui n'est plus utilisée et la libère. C'est sûr, mais cela consomme du temps processeur et provoque des pauses difficiles à prévoir.
+
+Rust prend un troisième chemin : il **vérifie à la compilation** des règles de propriété et d'emprunt (chapitre 4). Si le programme compile, il n'y a pas d'accès à une mémoire libérée, pas de double libération et pas de course aux données (data race) entre threads, dans tout le code qui n'utilise pas le mot-clé `unsafe`. Et il n'y a pas de ramasse-miettes : la mémoire est libérée à un endroit connu, quand son propriétaire disparaît.
+
+### Où on trouve Rust
+• des outils en ligne de commande (`ripgrep`, `fd`) et des serveurs réseau ;
+• le noyau Linux (Rust y est accepté depuis la version 6.1, pour écrire des pilotes) et des composants de Windows ;
+• des navigateurs (Firefox, d'où vient le langage) ;
+• des logiciels de sécurité : l'ANSSI a publié un guide de règles de programmation pour développer des applications sécurisées en Rust.
+
+Rust n'est pas magique : une erreur de logique reste une erreur, et un `unwrap()` mal placé arrête le programme. Mais une classe entière de failles disparaît.
+
+### Le calendrier des versions
+• Rust 1.0 est sorti le 15 mai 2015.
+• Une nouvelle version stable sort **toutes les six semaines** (1.85, 1.86…). Le code qui compile avec une version stable continue de compiler avec les suivantes.
+• Les **éditions** (2015, 2018, 2021, 2024) regroupent les rares changements incompatibles. L'édition 2024 est stable depuis Rust 1.85 (février 2025). Chaque projet choisit son édition dans `Cargo.toml`, et des projets d'éditions différentes s'utilisent entre eux sans problème.
+
+### Les outils
+| Outil | Rôle |
+|---|---|
+| `rustup` | installe et met à jour les chaînes d'outils (stable, beta, nightly) |
+| `rustc` | le compilateur, rarement appelé directement |
+| `cargo` | le gestionnaire de projet : compile, lance, teste, télécharge les dépendances |
+| `rustfmt` (`cargo fmt`) | met le code en forme selon le style officiel |
+| `clippy` (`cargo clippy`) | analyse le code et signale les erreurs courantes et le code maladroit |
+
+### Installer sur Debian ou Ubuntu
+Rust a besoin d'un éditeur de liens (linker). Sous Debian/Ubuntu, il vient avec le paquet `build-essential`. Puis on lance l'installateur officiel :
+
+```bash
+sudo apt install build-essential curl
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source "$HOME/.cargo/env"     # ou ouvre un nouveau terminal
+rustc --version
+cargo --version
+```
+
+Les options de `curl` imposent HTTPS et TLS 1.2 au minimum : le script ne peut pas être récupéré en clair. Tout s'installe dans ton dossier personnel (`~/.rustup` et `~/.cargo`), sans `sudo`. Le paquet `rustc` de Debian existe aussi, mais il est souvent plusieurs versions en retard.
+
+### Installer sous Windows 10/11
+Télécharge `rustup-init.exe` depuis le site officiel rust-lang.org. La chaîne par défaut sous Windows est **MSVC** : elle a besoin des outils de compilation C++ de Visual Studio (Build Tools), que l'installateur propose d'installer. Ensuite, les mêmes commandes `rustc --version` et `cargo --version` fonctionnent dans PowerShell.
+
+### Commandes rustup utiles
+```bash
+rustup update                 # met à jour toutes les chaînes installées
+rustup show                   # chaîne active et cibles installées
+rustup component add clippy   # ajoute un composant s'il manque
+rustup doc                    # ouvre la documentation locale, utilisable hors ligne
+rustup self uninstall         # désinstalle tout
+```
+
+`rustup doc --book` ouvre le livre officiel « The Rust Programming Language » sans Internet : pratique en salle de TP.
+
+### Premier projet cargo
+```bash
+cargo new bonjour
+cd bonjour
+```
+
+cargo crée :
+
+```text
+bonjour/
+├── Cargo.toml     # description du projet et dépendances
+├── .gitignore     # ignore le dossier target/
+└── src/
+    └── main.rs    # point d'entrée
+```
+
+Il initialise aussi un dépôt git (sauf si tu es déjà dans un dépôt). Le fichier `Cargo.toml` :
+
+```toml
+[package]
+name = "bonjour"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+```
+
+Et `src/main.rs` :
+
+```rust
+fn main() {
+    println!("Hello, world!");
+}
+```
+
+`println!` se termine par un point d'exclamation : c'est une **macro**, pas une fonction. Elle est développée à la compilation, ce qui permet par exemple de vérifier que le nombre de `{}` correspond au nombre d'arguments.
+
+### Le cycle de travail
+| Commande | Effet |
+|---|---|
+| `cargo check` | vérifie que le code compile, sans produire d'exécutable (rapide) |
+| `cargo build` | compile en mode debug dans `target/debug/bonjour` |
+| `cargo run` | compile si besoin puis lance le programme |
+| `cargo run -- arg1 arg2` | passe des arguments au programme (après `--`) |
+| `cargo build --release` | compile optimisé dans `target/release/bonjour` |
+| `cargo fmt` | met en forme tous les fichiers |
+| `cargo clippy` | lance les analyses de clippy |
+| `cargo test` | compile et lance les tests (chapitre 9) |
+
+Le mode **debug** compile vite et ajoute des contrôles (par exemple sur les dépassements d'entiers) ; le mode **release** optimise : le programme peut être plusieurs fois plus rapide. Mesure toujours les performances en release.
+
+### Ajouter une dépendance
+Les bibliothèques Rust s'appellent des **crates** et sont publiées sur crates.io. `cargo add rand` ajoute la ligne `rand = "…"` dans `[dependencies]`, puis `cargo build` télécharge et compile. Le fichier `Cargo.lock` fige les versions exactes utilisées : pour un programme, on le garde dans git pour que tout le monde compile la même chose. Chaque dépendance est du code de quelqu'un d'autre : choisis des crates maintenues et largement utilisées, et vérifie-les avec un outil comme `cargo audit` dans un vrai projet.
+
+Dans ce cours, on n'utilise que la **bibliothèque standard** (std) : tout fonctionne hors ligne.
+
+### À toi de jouer
+1. Installe Rust (ou vérifie ton installation) et note la sortie de `rustc --version` et de `cargo --version`.
+2. Crée un projet `bonjour`, modifie `main.rs` pour afficher `Bonjour depuis Rust`, puis lance-le avec `cargo run`.
+3. Compile en release et compare l'emplacement et la taille des deux exécutables (`ls -l target/debug/bonjour target/release/bonjour` sous Linux).
+4. Dans `main.rs`, écris `println!("{} et {}", 1);` puis lance `cargo check`. Que se passe-t-il ? Corrige.
+
+### Correction
+1. La sortie a la forme `rustc 1.xx.y (empreinte aaaa-mm-jj)` : numéro de version, empreinte du commit et date. `cargo --version` affiche une version du même numéro. Si la commande est introuvable, le dossier `~/.cargo/bin` n'est pas dans le `PATH` : ouvre un nouveau terminal ou lance `source "$HOME/.cargo/env"`.
+2. Contenu de `src/main.rs` :
+
+```rust
+fn main() {
+    println!("Bonjour depuis Rust");
+}
+```
+
+`cargo run` affiche d'abord `Compiling bonjour v0.1.0`, puis `Finished`, puis `Running target/debug/bonjour`, puis le message.
+3. Le binaire debug est dans `target/debug/`, le binaire optimisé dans `target/release/`. Le binaire debug est en général plus gros, car il contient les informations de débogage. Le dossier `target/` peut grossir vite : `cargo clean` le supprime, il sera recréé à la prochaine compilation.
+4. La compilation échoue avec un message du type `error: 2 positional arguments in format string, but there is 1 argument`. La macro vérifie le format à la compilation : en C, `printf` avec un argument manquant compile et lit n'importe quoi en mémoire. Correction : `println!("{} et {}", 1, 2);`.
+"""
+
+    codeblock "bash" {
+      title: "Installer Rust sur Debian ou Ubuntu et créer un projet"
+      code: """
+sudo apt install build-essential curl
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source "$HOME/.cargo/env"
+rustc --version
+cargo new bonjour && cd bonjour
+cargo run
+cargo build --release
+ls -l target/debug/bonjour target/release/bonjour
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Comment Rust garantit-il la sécurité mémoire ?" {
+        - "avec un ramasse-miettes qui tourne pendant l'exécution"
+        + "par des règles de propriété et d'emprunt vérifiées à la compilation"
+        - "en interdisant toute allocation sur le tas"
+        - "en exécutant le programme dans une machine virtuelle"
+        explanation: "Rust vérifie la propriété et les emprunts au moment de la compilation et libère la mémoire quand le propriétaire sort de portée. Il n'y a pas de ramasse-miettes, contrairement à Java ou Go, et le tas est utilisé normalement (Vec, String, Box)."
+      }
+      question "Quel outil installe et met à jour les chaînes de compilation Rust ?" {
+        - "cargo"
+        + "rustup"
+        - "rustc"
+        - "clippy"
+        explanation: "rustup gère les chaînes d'outils (stable, beta, nightly) et leurs composants : rustup update met tout à jour. cargo gère les projets, rustc est le compilateur, clippy est un analyseur de code."
+      }
+      question "Que fait la commande cargo check ?" {
+        - "elle lance les tests unitaires"
+        - "elle compile en mode optimisé"
+        + "elle vérifie que le code compile sans produire d'exécutable"
+        - "elle vérifie les mises à jour de Rust"
+        explanation: "cargo check fait l'analyse complète (types, emprunts) mais saute la génération du binaire : c'est la commande la plus rapide pour savoir si le code est correct. Les tests se lancent avec cargo test et la compilation optimisée avec cargo build --release."
+      }
+      question "Où se trouve l’exécutable produit par cargo build --release dans le projet outil ?" {
+        - "dans bin/outil"
+        - "dans target/debug/outil"
+        + "dans target/release/outil"
+        - "dans src/outil"
+        explanation: "cargo place les binaires dans target/, avec un sous-dossier par profil : debug par défaut, release avec l'option --release. Le dossier src/ contient seulement le code source."
+      }
+      question "Comment passer l’argument fichier.log au programme lancé par cargo run ?" {
+        - "cargo run fichier.log"
+        + "cargo run -- fichier.log"
+        - "cargo run --arg fichier.log"
+        - "cargo fichier.log run"
+        explanation: "Tout ce qui suit -- est transmis au programme et non interprété par cargo. Sans --, cargo essaierait de comprendre fichier.log comme une de ses propres options ou arguments."
+      }
+      question "Pourquoi println! se termine-t-il par un point d’exclamation ?" {
+        - "pour signaler une fonction dangereuse"
+        + "parce que c'est une macro, développée à la compilation"
+        - "pour forcer l'affichage immédiat sans tampon"
+        - "parce que la fonction peut provoquer une panique"
+        explanation: "En Rust, le ! désigne l'appel d'une macro. println! est développée à la compilation, ce qui permet de vérifier la chaîne de format et le nombre d'arguments. Rien à voir avec un danger ou une panique."
+      }
+      question "À quel rythme sort une nouvelle version stable de Rust ?" {
+        - "une fois par an"
+        - "tous les trois ans, avec chaque édition"
+        + "toutes les six semaines"
+        - "chaque semaine"
+        explanation: "Une version stable sort toutes les six semaines. Les éditions (2018, 2021, 2024) sont plus rares et regroupent les changements incompatibles ; chaque projet choisit la sienne dans Cargo.toml."
+      }
+      question "Dans Cargo.toml, à quoi sert la ligne edition = 2024 ?" {
+        - "elle impose la version 2024 du compilateur"
+        + "elle choisit l'édition du langage utilisée pour compiler ce projet"
+        - "elle indique l'année de création du projet"
+        - "elle fixe la version des dépendances"
+        explanation: "L'édition sélectionne un ensemble de règles du langage. Un compilateur récent sait compiler toutes les éditions, et des crates d'éditions différentes peuvent être utilisées ensemble. Les versions des dépendances sont fixées par Cargo.lock."
+      }
+      question "Quel est le rôle du fichier Cargo.lock ?" {
+        - "il empêche deux personnes de compiler en même temps"
+        + "il enregistre les versions exactes des dépendances utilisées"
+        - "il chiffre les sources du projet"
+        - "il liste les fichiers ignorés par git"
+        explanation: "Cargo.lock fige les versions précises de chaque crate téléchargée, pour que toutes les compilations utilisent les mêmes. Pour un programme, on le versionne. Les fichiers ignorés par git sont dans .gitignore."
+      }
+      question "Sous Windows, de quoi a besoin la chaîne Rust par défaut (MSVC) ?" {
+        - "de Cygwin"
+        - "de WSL obligatoirement"
+        + "des outils de compilation C++ de Visual Studio (Build Tools)"
+        - "de Python 3"
+        explanation: "La cible MSVC utilise l'éditeur de liens de Microsoft, fourni avec les Build Tools de Visual Studio. L'installateur rustup propose de les installer. WSL est possible mais pas obligatoire."
+      }
+      question "Pourquoi le mode debug et le mode release donnent-ils des temps d’exécution très différents ?" {
+        - "le mode debug exécute le code dans un interpréteur"
+        + "le mode release active les optimisations du compilateur"
+        - "le mode release supprime toutes les vérifications de sécurité mémoire"
+        - "le mode debug envoie des journaux sur le réseau"
+        explanation: "Le mode release active les optimisations. Le mode debug compile plus vite et garde des contrôles comme la détection des dépassements d'entiers. Les garanties de propriété et d'emprunt sont vérifiées à la compilation dans les deux modes."
+      }
+      question "Que garantit Rust pour le code qui n’utilise pas unsafe ?" {
+        - "l'absence de toute erreur de logique"
+        - "l'absence de panique à l'exécution"
+        + "l'absence d'accès à une mémoire libérée et de course aux données"
+        - "un temps d'exécution identique au C dans tous les cas"
+        explanation: "Le compilateur empêche les utilisations après libération, les doubles libérations et les courses aux données. Il ne peut pas empêcher une erreur de logique, ni une panique provoquée par exemple par un unwrap sur None."
+      }
+    }
+  }
+
+  module "variables-types" {
+    title: "Chapitre 2 : variables, mutabilité et types"
+    duration: "35min"
+    content: """
+### Immuable par défaut
+En Rust, une variable déclarée avec `let` ne peut pas changer :
+
+```rust
+fn main() {
+    let x = 5;
+    println!("x vaut {x}");
+    x = 6; // erreur
+}
+```
+
+Le compilateur refuse avec l'erreur **E0384** : `cannot assign twice to immutable variable`. Pour autoriser la modification, on l'écrit explicitement avec `mut` :
+
+```rust
+let mut compteur = 0;
+compteur += 1;
+```
+
+Ce choix oblige à signaler ce qui change. En lisant `let mut`, tu sais qu'il faut surveiller cette variable ; une variable sans `mut` garde sa valeur jusqu'à la fin.
+
+Note la syntaxe `{x}` dans `println!` : on peut mettre directement le nom d'une variable entre les accolades. `{}` avec un argument à la suite fonctionne aussi : `println!("x vaut {}", x)`.
+
+### Masquage (shadowing)
+On peut redéclarer une variable du même nom avec un nouveau `let`. La nouvelle variable masque l'ancienne, et elle peut même changer de type :
+
+```rust
+let saisie = "42";                  // &str
+let saisie: i32 = saisie.parse().unwrap(); // i32
+let saisie = saisie * 2;            // 84
+```
+
+Ce n'est pas une modification : ce sont trois variables différentes. Le masquage est pratique pour transformer une valeur étape par étape sans inventer `saisie_texte`, `saisie_nombre`, etc. Avec `mut`, au contraire, le type ne peut jamais changer.
+
+### Constantes
+```rust
+const PORT_SSH: u16 = 22;
+const SECONDES_PAR_JOUR: u32 = 24 * 60 * 60;
+```
+
+Une constante : s'écrit en `MAJUSCULES_AVEC_SOULIGNÉS`, a **toujours** un type écrit, ne peut jamais être `mut`, et sa valeur doit être calculable à la compilation. Elle peut être déclarée en dehors de toute fonction.
+
+### Les types entiers
+| Taille | Signé | Non signé | Plage du signé | Plage du non signé |
+|---|---|---|---|---|
+| 8 bits | `i8` | `u8` | -128 à 127 | 0 à 255 |
+| 16 bits | `i16` | `u16` | -32 768 à 32 767 | 0 à 65 535 |
+| 32 bits | `i32` | `u32` | environ ±2,1 milliards | 0 à 4 294 967 295 |
+| 64 bits | `i64` | `u64` | environ ±9,2 × 10^18 | 0 à environ 1,8 × 10^19 |
+| 128 bits | `i128` | `u128` | | |
+| taille d'un pointeur | `isize` | `usize` | | |
+
+• Sans indication, un entier est un `i32`.
+• `usize` a la taille d'une adresse mémoire (64 bits sur une machine 64 bits) : c'est le type des **index** et des **longueurs** (`v.len()` renvoie un `usize`).
+• Un port réseau tient dans un `u16`, un octet d'adresse IPv4 dans un `u8`.
+• On peut écrire `1_000_000` (séparateurs), `0xff` (hexadécimal), `0b1010` (binaire), `0o755` (octal), `b'A'` (octet, de type `u8`), ou fixer le type avec un suffixe : `255u8`.
+
+### Dépassement d'entier
+Que vaut `255u8 + 1` ? Rust ne laisse pas passer cela en silence :
+• en mode **debug**, le programme s'arrête avec une panique `attempt to add with overflow` ;
+• en mode **release**, par défaut, la valeur « fait le tour » (complément à deux) : on obtient 0.
+
+Si le dépassement est possible, dis clairement ce que tu veux :
+
+```rust
+let a: u8 = 250;
+println!("{:?}", a.checked_add(10));    // None : dépassement signalé
+println!("{}", a.wrapping_add(10));     // 4   : on fait le tour
+println!("{}", a.saturating_add(10));   // 255 : on bloque au maximum
+```
+
+`checked_add` renvoie une `Option` (chapitre 6) : `Some(résultat)` ou `None`.
+
+### Flottants, booléens, caractères
+• `f64` (par défaut) et `f32`, au format IEEE 754. `0.1 + 0.2 == 0.3` est faux, comme dans tous les langages : ne compare jamais des flottants avec `==`.
+• `bool` : `true` ou `false`. Pas de conversion automatique : `if 1 { }` ne compile pas.
+• `char` : un caractère Unicode entre apostrophes (`'a'`, `'é'`, `'中'`), codé sur **4 octets**. Une chaîne entre guillemets (`"a"`) n'est pas un `char` mais une chaîne (`&str`).
+
+### Division et reste
+• Entre deux entiers, `/` est une division entière qui tronque vers zéro : `7 / 2` vaut `3` et `-7 / 2` vaut `-3`.
+• `%` donne le reste, du signe du dividende : `-7 % 3` vaut `-1`.
+• Une division entière par zéro provoque une panique `attempt to divide by zero`.
+• On ne mélange pas les types : `let x: i32 = 5; let y: f64 = 2.0; x / y` ne compile pas (**E0277**). Il faut convertir.
+
+### Conversions avec as
+`as` convertit entre types numériques, sans contrôle :
+
+```rust
+let a = 300_i32 as u8;   // 44  (300 - 256 : on garde les 8 bits de poids faible)
+let b = -1_i32 as u32;   // 4294967295
+let c = 3.9_f64 as i32;  // 3   (troncature)
+let d = 300.0_f64 as u8; // 255 (un flottant converti en entier est borné)
+let e = 65u8 as char;    // 'A'
+```
+
+Pour une conversion qui doit échouer proprement, utilise `u8::try_from(300_i32)`, qui renvoie une erreur au lieu de tronquer.
+
+### Tuples et tableaux
+```rust
+let hote: (&str, u16) = ("srv-web", 443);
+let (nom, port) = hote;              // déstructuration
+println!("{} {}", hote.0, hote.1);   // accès par position
+
+let octets: [u8; 4] = [192, 168, 10, 1];  // taille fixe : 4
+let zeros = [0u8; 16];                     // 16 fois 0
+println!("{}", octets[0]);                // 192
+```
+
+Un tableau `[T; N]` a une taille fixe, connue à la compilation. Un accès hors limites (`octets[7]` avec un index calculé) provoque une panique `index out of bounds: the len is 4 but the index is 7` : jamais de lecture silencieuse d'une mémoire voisine, contrairement au C. Pour une liste qui grandit, on utilise `Vec` (chapitre 7).
+
+### Inférence de types
+Rust devine le plus souvent le type : `let x = 5;` donne un `i32`. Quand il ne peut pas deviner, il demande une annotation. Exemple classique : `let n = "42".parse().unwrap();` ne compile pas (`type annotations needed`), car `parse` peut produire beaucoup de types. On écrit `let n: i32 = ...` ou `"42".parse::<i32>()`.
+
+### À toi de jouer
+Crée un projet `types` (`cargo new types`) et réponds en exécutant du code.
+1. Déclare `let x = 10;` puis essaie `x += 1;`. Lis l'erreur, puis corrige de deux façons : avec `mut`, puis avec un masquage.
+2. Calcule et affiche le nombre de secondes dans une année de 365 jours avec une constante `u32`. Cela tient-il dans un `u16` ?
+3. Déclare `let a: u8 = 200;` et `let b: u8 = 100;`. Que donne `a + b` en debug ? Affiche ensuite le résultat avec `checked_add`, `wrapping_add` et `saturating_add`.
+4. Prévois puis vérifie : `17 / 5`, `17 % 5`, `-17 / 5`, `17.0 / 5.0`, `1000_i32 as u8`.
+
+### Correction
+1. L'erreur est `E0384 cannot assign twice to immutable variable`, et le compilateur suggère d'ajouter `mut`. Version `mut` : `let mut x = 10; x += 1;`. Version masquage : `let x = 10; let x = x + 1;`. Les deux affichent 11.
+2. Code :
+
+```rust
+const SECONDES_PAR_AN: u32 = 365 * 24 * 60 * 60;
+
+fn main() {
+    println!("{SECONDES_PAR_AN}"); // 31536000
+}
+```
+
+31 536 000 ne tient pas dans un `u16` (maximum 65 535), mais tient dans un `u32`. Si tu écris `const S: u16 = 365 * 24 * 60 * 60;`, la compilation échoue : le calcul est fait à la compilation et le dépassement est détecté.
+3. 300 dépasse 255. Si `a` et `b` sont des valeurs écrites en dur, le compilateur peut même refuser de compiler (`this arithmetic operation will overflow`). Avec des valeurs calculées à l'exécution, le programme debug s'arrête sur `attempt to add with overflow`. `a.checked_add(b)` affiche `None`, `a.wrapping_add(b)` affiche `44` (300 - 256), `a.saturating_add(b)` affiche `255`.
+4. `17 / 5` = 3, `17 % 5` = 2, `-17 / 5` = -3 (troncature vers zéro), `17.0 / 5.0` = 3.4, `1000_i32 as u8` = 232 (1000 - 3 × 256).
+"""
+
+    quiz {
+      pick: 5
+      question "Que se passe-t-il à la compilation de : let x = 5; x = 6; ?" {
+        - "x vaut 6"
+        - "un avertissement, puis x vaut 6"
+        + "une erreur, car x n'est pas déclarée mut"
+        - "une panique à l'exécution"
+        explanation: "Les variables sont immuables par défaut : le compilateur refuse avec E0384 (cannot assign twice to immutable variable). Il faut let mut x = 5 ou un masquage avec un nouveau let."
+      }
+      question "Quelle différence entre masquage (let x = ... deux fois) et mut ?" {
+        - "aucune, ce sont deux syntaxes équivalentes"
+        + "le masquage crée une nouvelle variable qui peut changer de type, mut modifie la même variable sans changer son type"
+        - "mut crée une copie, le masquage modifie l'original"
+        - "le masquage n'est autorisé que pour les constantes"
+        explanation: "Chaque let crée une nouvelle variable, éventuellement d'un autre type (texte puis nombre). Une variable mut garde toujours le même type ; seule sa valeur change."
+      }
+      question "Quel est le type d’un entier écrit sans annotation, comme let n = 42; ?" {
+        - "i64"
+        - "usize"
+        + "i32"
+        - "u32"
+        explanation: "Par défaut, un littéral entier est un i32, et un littéral flottant un f64. Le compilateur choisit un autre type seulement si le contexte l'impose."
+      }
+      question "Quel type convient le mieux pour stocker un numéro de port TCP ?" {
+        - "i8"
+        + "u16"
+        - "f32"
+        - "char"
+        explanation: "Un port va de 0 à 65 535, exactement la plage d'un u16. Un i8 s'arrête à 127, un flottant est inadapté pour un identifiant, et un char est un caractère Unicode."
+      }
+      question "En mode debug, que provoque un calcul 255u8 + 1 effectué à l’exécution ?" {
+        - "le résultat 256"
+        - "le résultat 0 sans message"
+        + "une panique attempt to add with overflow"
+        - "le résultat 255"
+        explanation: "En debug, les dépassements d'entiers sont contrôlés et arrêtent le programme. En release, par défaut, la valeur fait le tour (0). Pour un comportement choisi, utilise checked_add, wrapping_add ou saturating_add."
+      }
+      question "Que renvoie 250u8.checked_add(10) ?" {
+        - "4"
+        - "255"
+        + "None"
+        - "une panique"
+        explanation: "checked_add renvoie Some(résultat) si le calcul tient dans le type, sinon None. 260 dépasse 255, donc None. wrapping_add donnerait 4 et saturating_add 255."
+      }
+      question "Combien d’octets occupe une valeur de type char en Rust ?" {
+        - "1"
+        - "2"
+        + "4"
+        - "cela dépend du caractère"
+        explanation: "Un char représente n'importe quelle valeur scalaire Unicode et occupe toujours 4 octets. Dans une String encodée en UTF-8, en revanche, un caractère prend de 1 à 4 octets selon sa valeur."
+      }
+      question "Que vaut 300_i32 as u8 ?" {
+        - "255"
+        + "44"
+        - "une erreur de compilation"
+        - "une panique"
+        explanation: "as entre entiers garde les bits de poids faible sans contrôle : 300 - 256 = 44. C'est la conversion d'un flottant vers un entier qui est bornée (300.0 as u8 vaut 255). Pour une conversion contrôlée, utilise u8::try_from."
+      }
+      question "Que vaut -7 / 2 entre deux i32 ?" {
+        - "-4"
+        + "-3"
+        - "-3.5"
+        - "3"
+        explanation: "La division entière tronque vers zéro : -3,5 devient -3. Le reste -7 % 2 vaut -1, du signe du dividende. Pour obtenir -3.5, il faut des flottants."
+      }
+      question "Quelle déclaration de constante est correcte ?" {
+        - "const port = 22;"
+        - "let const PORT: u16 = 22;"
+        + "const PORT: u16 = 22;"
+        - "const mut PORT: u16 = 22;"
+        explanation: "Une constante s'écrit avec const, un nom en majuscules et un type obligatoire. Elle ne peut jamais être mut. Sans le type, la compilation échoue."
+      }
+      question "Pourquoi let n = texte.parse().unwrap(); ne compile-t-il pas seul ?" {
+        - "parse n'existe pas sur les chaînes"
+        + "le compilateur ne sait pas vers quel type convertir et demande une annotation"
+        - "unwrap est interdit en dehors des tests"
+        - "il faut d'abord convertir la chaîne en char"
+        explanation: "parse peut produire un i32, un f64, une adresse IP… Le compilateur répond type annotations needed. On écrit let n: i32 = ... ou parse::<i32>()."
+      }
+      question "Un tableau let t = [1, 2, 3]; est lu avec un index i calculé qui vaut 5. Que se passe-t-il ?" {
+        - "on lit une valeur aléatoire de la mémoire voisine"
+        - "on obtient 0"
+        + "le programme s'arrête avec une panique index out of bounds"
+        - "le tableau s'agrandit automatiquement"
+        explanation: "Chaque accès par index est contrôlé : un index hors limites provoque une panique au lieu d'une lecture hors du tableau. Pour un accès sans panique, on utilise t.get(i), qui renvoie une Option."
+      }
+    }
+  }
+
+  module "fonctions-controle" {
+    title: "Chapitre 3 : fonctions et contrôle de flux"
+    duration: "35min"
+    content: """
+### Déclarer une fonction
+```rust
+fn masque_vers_prefixe(octets: [u8; 4]) -> u32 {
+    let mut total = 0;
+    for o in octets {
+        total += o.count_ones();
+    }
+    total
+}
+
+fn main() {
+    let p = masque_vers_prefixe([255, 255, 255, 0]);
+    println!("/{p}"); // /24
+}
+```
+
+• `fn`, le nom en `snake_case`, les paramètres avec leur **type obligatoire**, puis `->` et le type de retour.
+• Une fonction sans `->` renvoie `()`, le type unité (l'équivalent de « rien »).
+• L'ordre de déclaration n'a pas d'importance : `main` peut appeler une fonction écrite plus bas.
+
+### Instructions et expressions
+C'est le point qui surprend le plus quand on vient d'un autre langage.
+• Une **expression** produit une valeur : `5`, `a + b`, un appel de fonction, un bloc `{ }`, un `if`, un `match`.
+• Une **instruction** (statement) ne produit pas de valeur : `let x = 5;`, ou une expression suivie d'un point-virgule.
+
+La **dernière expression** d'un bloc, sans point-virgule, est la valeur du bloc. C'est pour cela que `total` est écrit seul à la fin de la fonction : c'est la valeur renvoyée. On peut aussi écrire `return total;`, mais on réserve `return` aux sorties anticipées.
+
+Erreur classique : ajouter un point-virgule.
+
+```rust
+fn double(x: i32) -> i32 {
+    x * 2;
+}
+```
+
+Le compilateur répond **E0308** `mismatched types` : la fonction doit renvoyer un `i32`, mais le corps ne renvoie rien (`()`), car le point-virgule a transformé l'expression en instruction. Il suggère d'ailleurs de retirer ce point-virgule.
+
+### if est une expression
+```rust
+let age = 17;
+let statut = if age >= 18 { "majeur" } else { "mineur" };
+```
+
+• La condition doit être un `bool` : pas de parenthèses obligatoires, accolades obligatoires.
+• Les deux branches doivent avoir le **même type** : `if x { 5 } else { "cinq" }` ne compile pas.
+• Il n'y a pas d'opérateur ternaire `? :` en Rust : `if` le remplace.
+
+### Les trois boucles
+```rust
+// loop : boucle infinie, on en sort avec break (qui peut renvoyer une valeur)
+let mut essais = 0;
+let resultat = loop {
+    essais += 1;
+    if essais == 3 {
+        break essais * 10;
+    }
+};                       // resultat vaut 30
+
+// while : tant que la condition est vraie
+let mut n = 3;
+while n > 0 {
+    println!("{n}");
+    n -= 1;
+}
+
+// for : parcourir une collection ou un intervalle
+for port in 20..=25 {
+    println!("port {port}");
+}
+```
+
+• `a..b` est un **intervalle** qui exclut `b` ; `a..=b` l'inclut. `0..5` donne 0, 1, 2, 3, 4.
+• `(1..=3).rev()` parcourt à l'envers : 3, 2, 1.
+• `for` est la boucle la plus utilisée : pas d'index à gérer, pas de risque de dépasser.
+• `continue` passe à l'itération suivante.
+• Dans des boucles imbriquées, une **étiquette** permet de sortir de la boucle extérieure : `'externe: for ... { for ... { break 'externe; } }`.
+
+### match : un aiguillage complet
+```rust
+fn nom_service(port: u16) -> &'static str {
+    match port {
+        22 => "ssh",
+        53 => "dns",
+        80 | 443 => "web",
+        1..=1023 => "autre port système",
+        _ => "port non réservé",
+    }
+}
+```
+
+• Chaque bras a la forme `motif => expression`.
+• `|` combine plusieurs motifs, `1..=1023` est un intervalle inclusif.
+• `_` attrape tout le reste.
+• Le `match` doit être **exhaustif** : si un cas possible n'est couvert par aucun bras, la compilation échoue avec **E0004** `non-exhaustive patterns`. Ici, sans le `_`, le compilateur signalerait que `0` et `1024..=65535` ne sont pas traités.
+• Les bras sont testés dans l'ordre : `22` est reconnu avant `1..=1023`.
+• Un bras peut avoir une **garde** : `n if n % 2 == 0 => "pair"`.
+
+Le type de retour `&'static str` désigne une chaîne écrite en dur dans le programme, qui vit pendant toute son exécution. Le `'static` est une durée de vie, expliquée au chapitre 8.
+
+### À toi de jouer
+1. Écris une fonction `classe_ipv4(premier_octet: u8) -> char` qui renvoie `'A'` (1 à 126), `'B'` (128 à 191), `'C'` (192 à 223), `'D'` (224 à 239), `'E'` (240 à 255) et `'?'` sinon (0 et 127). Utilise un `match` avec des intervalles et teste-la sur 10, 127, 172, 192 et 250.
+2. Écris `fn somme_jusqua(n: u32) -> u32` avec une boucle `for`, puis une deuxième version sans boucle (formule n(n+1)/2). Vérifie que les deux donnent 5050 pour n = 100.
+3. Repère et corrige les deux erreurs :
+
+```rust
+fn est_pair(n: i32) -> bool {
+    if n % 2 == 0 { true } else { 0 };
+}
+```
+
+### Correction
+1. Code :
+
+```rust
+fn classe_ipv4(premier_octet: u8) -> char {
+    match premier_octet {
+        1..=126 => 'A',
+        128..=191 => 'B',
+        192..=223 => 'C',
+        224..=239 => 'D',
+        240..=255 => 'E',
+        _ => '?',
+    }
+}
+
+fn main() {
+    for o in [10, 127, 172, 192, 250] {
+        println!("{o} : {}", classe_ipv4(o));
+    }
+}
+```
+
+Sortie : `10 : A`, `127 : ?`, `172 : B`, `192 : C`, `250 : E`. Le `_` couvre 0 et 127. Rappel : les classes ne servent plus au routage depuis CIDR, mais l'exercice reste un bon entraînement au `match`.
+2. Code :
+
+```rust
+fn somme_jusqua(n: u32) -> u32 {
+    let mut total = 0;
+    for i in 1..=n {
+        total += i;
+    }
+    total
+}
+
+fn somme_formule(n: u32) -> u32 {
+    n * (n + 1) / 2
+}
+```
+
+Les deux renvoient 5050 pour 100. Attention à `1..n` qui oublierait la valeur `n` (on obtiendrait 4950).
+3. Première erreur : les branches n'ont pas le même type (`true` est un `bool`, `0` un entier) : remplace `0` par `false`. Deuxième erreur : le point-virgule après le `if` transforme l'expression en instruction, la fonction ne renvoie plus rien (E0308). Version corrigée, et plus simple encore :
+
+```rust
+fn est_pair(n: i32) -> bool {
+    n % 2 == 0
+}
+```
+"""
+
+    quiz {
+      pick: 5
+      question "Que renvoie une fonction déclarée sans -> type ?" {
+        - "un i32 valant 0"
+        + "la valeur unité ()"
+        - "la valeur de la dernière variable déclarée"
+        - "rien : la compilation échoue"
+        explanation: "Sans type de retour, une fonction renvoie (), le type unité. C'est le cas de main dans sa forme la plus simple."
+      }
+      question "fn triple(x: i32) -> i32 { x * 3; } : pourquoi ce code ne compile-t-il pas ?" {
+        - "il manque le mot-clé return obligatoire"
+        + "le point-virgule fait du corps une instruction qui renvoie () au lieu d'un i32"
+        - "on ne peut pas multiplier un paramètre"
+        - "le nom triple est réservé"
+        explanation: "La dernière expression sans point-virgule est la valeur du bloc. Avec le point-virgule, le bloc vaut () et le compilateur signale E0308 mismatched types. Retirer le point-virgule suffit ; return n'est pas obligatoire."
+      }
+      question "Que vaut v après : let v = if 3 > 2 { 10 } else { 20 }; ?" {
+        + "10"
+        - "20"
+        - "true"
+        - "le code ne compile pas"
+        explanation: "if est une expression : la branche choisie donne sa valeur. Les deux branches sont des i32, donc le code compile et v vaut 10."
+      }
+      question "Combien de tours fait la boucle for i in 0..5 ?" {
+        - "4"
+        + "5"
+        - "6"
+        - "elle ne s'arrête pas"
+        explanation: "0..5 va de 0 inclus à 5 exclu : 0, 1, 2, 3, 4, soit 5 tours. Pour inclure 5, on écrit 0..=5 (6 tours)."
+      }
+      question "Que vaut r après : let r = loop { break 7; }; ?" {
+        - "()"
+        + "7"
+        - "le code ne compile pas"
+        - "la boucle ne se termine jamais"
+        explanation: "loop est une expression, et break peut transmettre une valeur. La boucle s'arrête au premier tour et r vaut 7."
+      }
+      question "Que signifie l’erreur E0004 non-exhaustive patterns sur un match ?" {
+        - "deux bras ont le même motif"
+        + "au moins une valeur possible n'est couverte par aucun bras"
+        - "le match contient trop de bras"
+        - "un bras renvoie un type différent"
+        explanation: "Un match doit traiter tous les cas possibles. On ajoute les bras manquants ou un bras _ qui attrape le reste. Des types de bras différents donnent une autre erreur, E0308."
+      }
+      question "Dans un match sur un u16, quel bras s’applique à la valeur 22 si l’ordre est 1..=1023 puis 22 ?" {
+        + "le bras 1..=1023, car les bras sont testés dans l'ordre"
+        - "le bras 22, car il est plus précis"
+        - "les deux bras s'exécutent"
+        - "la compilation échoue"
+        explanation: "Le premier bras qui correspond gagne. Le compilateur avertit même que le bras 22 est inaccessible (unreachable pattern). Il faut placer les cas particuliers avant les cas généraux."
+      }
+      question "Quel code remplace l’opérateur ternaire condition ? a : b du C ?" {
+        - "condition ? a : b"
+        + "if condition { a } else { b }"
+        - "match condition ? a : b"
+        - "a if condition else b"
+        explanation: "Rust n'a pas d'opérateur ternaire : if est une expression qui renvoie une valeur. La forme a if condition else b est celle de Python."
+      }
+      question "Comment sortir de la boucle extérieure depuis une boucle imbriquée ?" {
+        - "avec break 2"
+        - "avec exit"
+        + "avec une étiquette, par exemple break 'externe"
+        - "avec return break"
+        explanation: "On nomme la boucle extérieure ('externe: for ...) et on écrit break 'externe. Sans étiquette, break ne quitte que la boucle la plus proche."
+      }
+      question "Que fait le bras 80 | 443 => web dans un match ?" {
+        - "il compare au résultat du calcul 80 OU binaire 443"
+        + "il s'applique si la valeur vaut 80 ou 443"
+        - "il s'applique pour toutes les valeurs de 80 à 443"
+        - "il est refusé par le compilateur"
+        explanation: "Dans un motif, | sépare plusieurs alternatives. Un intervalle s'écrit 80..=443. L'opérateur OU binaire n'a pas ce sens dans un motif."
+      }
+      question "Pourquoi le code if n { ... } ne compile-t-il pas si n est un i32 ?" {
+        - "les accolades sont interdites dans un if"
+        + "la condition doit être un bool et Rust ne convertit pas un entier en booléen"
+        - "il faut des parenthèses autour de n"
+        - "if ne marche qu'avec des constantes"
+        explanation: "Rust n'a pas de conversion implicite vers bool, contrairement au C. On écrit if n != 0. Les parenthèses autour de la condition sont inutiles."
+      }
+      question "Dans un match, à quoi sert la garde n if n % 2 == 0 ?" {
+        - "à interdire les nombres pairs"
+        + "à ajouter une condition supplémentaire au motif"
+        - "à protéger la variable contre les modifications"
+        - "à déclarer une constante locale"
+        explanation: "Une garde est une condition après le motif : le bras ne s'applique que si le motif correspond et que la condition est vraie. Le compilateur ne peut pas toujours analyser les gardes pour l'exhaustivité, d'où souvent un bras _ à la fin."
+      }
+    }
+  }
+
+  module "propriete-emprunts" {
+    title: "Chapitre 4 : propriété et emprunts"
+    duration: "40min"
+    content: """
+### Pile et tas, en deux phrases
+• La **pile** (stack) range les valeurs de taille fixe connue à la compilation (un `i32`, un `[u8; 4]`). Elle est très rapide et se vide automatiquement à la fin de chaque fonction.
+• Le **tas** (heap) range les données dont la taille change ou n'est connue qu'à l'exécution (le texte d'une `String`, les éléments d'un `Vec`). Il faut demander de la place, puis la rendre au bon moment : trop tôt, c'est une utilisation après libération ; deux fois, c'est une double libération ; jamais, c'est une fuite.
+
+Une `String` est faite de deux parties : sur la pile, un petit bloc (pointeur, longueur, capacité) ; sur le tas, les octets du texte. Toute la question est : **qui rend la mémoire du tas, et quand ?**
+
+### Les trois règles de la propriété
+1. Chaque valeur a un **propriétaire** (owner), une variable.
+2. Il n'y a qu'**un seul** propriétaire à la fois.
+3. Quand le propriétaire sort de sa portée (la fin du bloc `{ }`), la valeur est **libérée** (on dit « droppée »).
+
+```rust
+fn main() {
+    {
+        let s = String::from("bonjour"); // s possède la chaîne
+        println!("{s}");
+    } // fin du bloc : s est libérée ici, automatiquement
+}
+```
+
+Pas de `free()` à écrire, pas de ramasse-miettes : le compilateur insère la libération à la fin de la portée.
+
+### Le déplacement (move)
+```rust
+let s1 = String::from("bonjour");
+let s2 = s1;          // la propriété passe de s1 à s2
+println!("{s1}");     // erreur
+```
+
+Si `s1` et `s2` pointaient tous les deux vers le même texte, ils le libéreraient tous les deux à la fin : double libération. Rust l'évite en considérant que `s1` n'est **plus valide** après `let s2 = s1;`. La compilation échoue avec **E0382** `borrow of moved value: s1`, et le compilateur précise que le déplacement a lieu parce que `String` n'implémente pas le trait `Copy`.
+
+Le même déplacement se produit quand on **passe une valeur à une fonction** :
+
+```rust
+fn afficher(texte: String) {
+    println!("{texte}");
+} // texte est libérée ici
+
+fn main() {
+    let message = String::from("salut");
+    afficher(message);
+    afficher(message); // erreur E0382 : message a été déplacée au premier appel
+}
+```
+
+### Copier : Copy et clone
+• Les types simples de taille fixe sont **Copy** : entiers, flottants, `bool`, `char`, et les tuples ou tableaux qui n'en contiennent que de ce genre. `let a = 5; let b = a;` copie la valeur, et `a` reste utilisable.
+• Pour dupliquer une `String` ou un `Vec`, on le demande : `let s2 = s1.clone();`. La copie du tas a un coût ; elle est visible dans le code, jamais implicite. Un `clone()` ajouté seulement pour faire taire le compilateur est souvent le signe qu'un emprunt aurait suffi.
+
+### Les emprunts (références)
+Pour qu'une fonction utilise une valeur **sans la prendre**, on lui prête une **référence** avec `&` :
+
+```rust
+fn longueur(texte: &String) -> usize {
+    texte.len()
+} // texte est une référence : rien n'est libéré ici
+
+fn main() {
+    let message = String::from("salut");
+    let n = longueur(&message);
+    println!("{message} fait {n} octets"); // message est toujours utilisable
+}
+```
+
+Une référence `&T` permet de **lire**. Pour **modifier** à travers un emprunt, il faut une référence mutable `&mut T`, et la variable d'origine doit être `mut` :
+
+```rust
+fn ajouter_point(texte: &mut String) {
+    texte.push('.');
+}
+
+fn main() {
+    let mut phrase = String::from("Fin");
+    ajouter_point(&mut phrase);
+    println!("{phrase}"); // Fin.
+}
+```
+
+### La règle d'or des emprunts
+À un instant donné, pour une même valeur, tu peux avoir :
+• **soit** autant de références `&` (lecture) que tu veux ;
+• **soit** une **seule** référence `&mut` (écriture).
+
+Et une référence ne doit jamais survivre à la valeur qu'elle désigne.
+
+C'est la règle « plusieurs lecteurs ou un seul écrivain ». Elle empêche à la compilation les courses aux données entre threads, et aussi des bugs plus discrets dans un seul thread :
+
+```rust
+let mut ports = vec![22, 80, 443];
+let premier = &ports[0];   // emprunt en lecture
+ports.push(8080);          // erreur E0502
+println!("{premier}");
+```
+
+Pourquoi c'est grave ? `push` peut manquer de place et **déplacer** tout le vecteur ailleurs dans le tas. `premier` pointerait alors vers l'ancienne zone, déjà libérée. En C++, ce bug (itérateur invalidé) compile et plante au hasard. Rust refuse : `cannot borrow ports as mutable because it is also borrowed as immutable`.
+
+Deux `&mut` en même temps donnent l'erreur **E0499** `cannot borrow ... as mutable more than once at a time`.
+
+### Un emprunt s'arrête à sa dernière utilisation
+Le compilateur ne compte pas jusqu'à la fin du bloc, mais jusqu'au **dernier usage** de la référence. Ce code compile :
+
+```rust
+let mut ports = vec![22, 80, 443];
+let premier = &ports[0];
+println!("{premier}");     // dernier usage de premier
+ports.push(8080);          // autorisé : plus aucun emprunt en cours
+```
+
+Souvent, corriger une erreur d'emprunt revient simplement à **réordonner** le code, ou à copier la petite valeur dont on a besoin (`let premier = ports[0];` copie un `i32`).
+
+### Pas de référence pendante
+```rust
+fn creer() -> &String {
+    let s = String::from("temporaire");
+    &s
+} // s est libérée ici : la référence pointerait dans le vide
+```
+
+Le compilateur refuse (**E0106** `missing lifetime specifier`) et propose de renvoyer la `String` elle-même. Solution : `fn creer() -> String { String::from("temporaire") }` ; la propriété est alors transférée à l'appelant.
+
+### Les tranches (slices) et &str
+Une **tranche** est une référence vers une partie d'une collection : `&v[1..3]` pour un `Vec`, `&s[0..5]` pour une chaîne. Une tranche de chaîne a le type `&str`.
+
+• `String` : chaîne **possédée**, modifiable, sur le tas.
+• `&str` : chaîne **empruntée** (une vue sur du texte qui appartient à quelqu'un d'autre). Les littéraux `"bonjour"` sont des `&str` inscrits dans le programme.
+
+Pour un paramètre en lecture seule, préfère `&str` à `&String` : la fonction accepte alors aussi bien `&ma_string` (conversion automatique) qu'un littéral.
+
+```rust
+fn premier_mot(texte: &str) -> &str {
+    match texte.find(' ') {
+        Some(i) => &texte[..i],
+        None => texte,
+    }
+}
+```
+
+Les index d'une tranche de chaîne sont en **octets**. Couper au milieu d'un caractère accentué (2 octets en UTF-8) provoque une panique `byte index 1 is not a char boundary`. `find` renvoie justement une position en octets qui tombe toujours sur une frontière de caractère.
+
+### À toi de jouer
+Chaque extrait ne compile pas. Donne le code d'erreur probable, explique la cause en une phrase et corrige de la façon la plus simple.
+
+```rust
+// A
+let nom = String::from("srv-web");
+let copie = nom;
+println!("{nom} {copie}");
+
+// B
+let liste = vec![1, 2, 3];
+liste.push(4);
+
+// C
+let mut texte = String::from("abc");
+let r1 = &mut texte;
+let r2 = &mut texte;
+r1.push('d');
+r2.push('e');
+
+// D
+fn journaliser(ligne: String) { println!("{ligne}"); }
+let l = String::from("demarrage");
+journaliser(l);
+println!("{l}");
+```
+
+Puis écris `fn compter_voyelles(texte: &str) -> usize` et appelle-la deux fois sur la même `String`.
+
+### Correction
+• **A** : E0382, `nom` a été déplacée dans `copie`. Correction : `let copie = nom.clone();`, ou utiliser un emprunt `let copie = &nom;`.
+• **B** : E0596 `cannot borrow liste as mutable, as it is not declared as mutable`. `push` a besoin de `&mut`. Correction : `let mut liste = vec![1, 2, 3];`.
+• **C** : E0499, deux emprunts mutables en même temps (`r1` est encore utilisé après la création de `r2`). Correction : utiliser `r1` puis seulement créer `r2`, ou écrire directement `texte.push('d'); texte.push('e');`.
+• **D** : E0382, `journaliser` prend la propriété de `l`, qui est libérée à la fin de la fonction. Correction : `fn journaliser(ligne: &str)` et l'appel `journaliser(&l);`.
+
+```rust
+fn compter_voyelles(texte: &str) -> usize {
+    texte.chars().filter(|c| "aeiouyAEIOUY".contains(*c)).count()
+}
+
+fn main() {
+    let phrase = String::from("Bonjour le lycee");
+    println!("{}", compter_voyelles(&phrase)); // 7
+    println!("{}", compter_voyelles(&phrase)); // toujours utilisable : 7
+}
+```
+
+Comme la fonction emprunte, `phrase` reste à `main` et peut être réutilisée. Les lettres accentuées ne sont pas comptées ici : ajoute-les à la chaîne de voyelles si besoin.
+"""
+
+    quiz {
+      pick: 5
+      question "Que se passe-t-il pour une String quand la variable qui la possède sort de sa portée ?" {
+        - "elle reste en mémoire jusqu'au passage du ramasse-miettes"
+        + "elle est libérée automatiquement à la fin du bloc"
+        - "elle est copiée dans la portée parente"
+        - "le programme doit appeler free sinon la mémoire fuit"
+        explanation: "Troisième règle de la propriété : quand le propriétaire sort de portée, la valeur est libérée (drop). Le compilateur insère cette libération ; il n'y a ni ramasse-miettes ni free à écrire."
+      }
+      question "Après let s2 = s1; avec s1 de type String, que vaut l’usage de s1 ?" {
+        - "s1 et s2 partagent la même chaîne"
+        - "s1 contient une copie indépendante"
+        + "s1 n'est plus utilisable : la propriété a été déplacée vers s2"
+        - "s1 devient une chaîne vide"
+        explanation: "String n'est pas Copy : l'affectation déplace la propriété. Utiliser s1 ensuite donne l'erreur E0382 borrow of moved value. Pour une copie indépendante, il faut s1.clone()."
+      }
+      question "Après let a = 5; let b = a; peut-on encore utiliser a ?" {
+        + "oui, car i32 est Copy et la valeur est copiée"
+        - "non, a a été déplacée"
+        - "oui, mais seulement en lecture"
+        - "non, sauf si a est déclarée mut"
+        explanation: "Les types simples de taille fixe (entiers, flottants, bool, char) implémentent Copy : l'affectation copie la valeur et l'original reste valide. Le déplacement concerne les types qui gèrent une ressource, comme String ou Vec."
+      }
+      question "Quelle combinaison d’emprunts est autorisée au même moment sur une même valeur ?" {
+        - "deux références &mut"
+        - "une référence & et une référence &mut"
+        + "trois références &"
+        - "une référence &mut et une copie par clone en cours"
+        explanation: "La règle est : plusieurs lecteurs ou un seul écrivain. Autant de & qu'on veut, ou une seule &mut, jamais un mélange. Un clone crée une nouvelle valeur indépendante, ce n'est pas un emprunt."
+      }
+      question "Pourquoi let p = &v[0]; v.push(4); println!(p) est-il refusé ?" {
+        - "push n'existe pas sur un Vec"
+        + "push peut déplacer le vecteur en mémoire et rendre p invalide, donc l'emprunt mutable est interdit tant que p sert"
+        - "on ne peut jamais prendre une référence vers un élément de Vec"
+        - "v doit être déclaré const"
+        explanation: "push emprunte v en écriture alors que p l'emprunte encore en lecture (E0502). Si le vecteur était réalloué, p pointerait vers une mémoire libérée. Si p n'est plus utilisé après push, le code compile."
+      }
+      question "Une fonction fn lire(t: &String) est appelée avec lire(&texte). Que devient texte après l’appel ?" {
+        - "il est libéré à la fin de lire"
+        + "il appartient toujours à l'appelant et reste utilisable"
+        - "il est vidé"
+        - "il appartient désormais à la fonction lire"
+        explanation: "&texte prête la chaîne sans transférer la propriété. La fonction reçoit une référence, et rien n'est libéré à sa sortie. C'est le passage par valeur, fn lire(t: String), qui déplacerait la chaîne."
+      }
+      question "Quel paramètre choisir pour une fonction qui lit seulement du texte ?" {
+        - "String"
+        - "&mut String"
+        + "&str"
+        - "Box<String>"
+        explanation: "&str accepte une référence vers une String (conversion automatique) comme un littéral, et n'exige ni propriété ni droit d'écriture. String prendrait la propriété, &mut String exigerait une variable mut."
+      }
+      question "Que signifie l’erreur E0499 ?" {
+        - "variable utilisée après déplacement"
+        + "valeur empruntée deux fois en écriture en même temps"
+        - "match non exhaustif"
+        - "types incompatibles"
+        explanation: "E0499 : cannot borrow as mutable more than once at a time. E0382 correspond à l'utilisation après déplacement, E0004 au match non exhaustif et E0308 aux types incompatibles."
+      }
+      question "Pourquoi fn creer() -> &String { let s = String::from(x); &s } ne compile-t-il pas ?" {
+        - "on ne peut pas créer de String dans une fonction"
+        + "s est libérée à la fin de la fonction, la référence renvoyée pointerait vers une mémoire libérée"
+        - "il faut écrire return &s"
+        - "une fonction ne peut renvoyer qu'un type Copy"
+        explanation: "La référence survivrait à la valeur : c'est une référence pendante. Le compilateur la refuse (E0106 missing lifetime specifier). On renvoie la String elle-même, ce qui transfère la propriété à l'appelant."
+      }
+      question "Que provoque &texte[0..1] si texte commence par la lettre é ?" {
+        - "la tranche contient é"
+        - "une tranche vide"
+        + "une panique, car l'index 1 coupe le caractère é codé sur 2 octets"
+        - "une erreur de compilation"
+        explanation: "Les index de tranche de chaîne sont en octets. é occupe 2 octets en UTF-8 : couper après le premier provoque une panique byte index 1 is not a char boundary. Pour travailler par caractère, on utilise chars()."
+      }
+      question "Pourquoi l’appel b.push(1) échoue-t-il si b est déclaré par let b = Vec::new(); ?" {
+        - "un Vec vide ne peut pas grandir"
+        + "push a besoin d'un emprunt mutable et b n'est pas déclaré mut"
+        - "il faut appeler b.init() avant"
+        - "il faut écrire Vec::push(b, 1)"
+        explanation: "Modifier une valeur demande qu'elle soit déclarée mut : le compilateur répond E0596 cannot borrow as mutable. let mut b = Vec::new(); corrige."
+      }
+      question "Quand ajouter un clone() est-il le bon choix ?" {
+        - "à chaque erreur du vérificateur d'emprunts, par principe"
+        + "quand deux parties du programme ont vraiment besoin chacune de leur propre copie"
+        - "jamais, clone est interdit dans le code de production"
+        - "pour accélérer le programme"
+        explanation: "clone duplique les données du tas, ce qui a un coût. Il est légitime quand il faut deux copies indépendantes. S'il sert seulement à faire taire le compilateur, un emprunt ou un réordonnancement du code est souvent la vraie solution."
+      }
+    }
+  }
+
+  module "structures-enums" {
+    title: "Chapitre 5 : structures et énumérations"
+    duration: "35min"
+    content: """
+### Une struct regroupe des données
+```rust
+#[derive(Debug)]
+struct Poste {
+    nom: String,
+    ip: [u8; 4],
+    actif: bool,
+}
+
+fn main() {
+    let p = Poste {
+        nom: String::from("pc-cdi-01"),
+        ip: [192, 168, 10, 21],
+        actif: true,
+    };
+    println!("{} est en {:?}", p.nom, p.ip);
+    println!("{p:?}");
+    println!("{p:#?}");
+}
+```
+
+• Les noms de types s'écrivent en `CamelCase`, les champs en `snake_case`.
+• `#[derive(Debug)]` demande au compilateur d'écrire le code d'affichage de débogage : `{:?}` affiche sur une ligne, `{:#?}` sur plusieurs lignes indentées. Sans ce `derive`, `{p:?}` ne compile pas (`Poste doesn't implement Debug`).
+• `{}` (sans `?`) demande le trait `Display`, qu'il faut écrire soi-même (chapitre 8).
+• Toute la struct est mutable ou aucune partie : `let mut p = ...` puis `p.actif = false;`.
+
+Deux raccourcis :
+• si une variable porte le nom du champ, on écrit `Poste { nom, ip, actif: true }` ;
+• pour partir d'une autre instance : `Poste { nom: String::from("pc-cdi-02"), ..p }` copie (ou déplace) les autres champs de `p`.
+
+Il existe aussi les **structs tuples**, sans noms de champs, utiles pour donner un sens à une valeur : `struct Port(u16);` puis `let ssh = Port(22); ssh.0`. Un `Port` ne peut pas être confondu avec un simple `u16` par erreur.
+
+### Méthodes et fonctions associées : impl
+```rust
+impl Poste {
+    // fonction associée (pas de self) : un constructeur, appelé Poste::new(...)
+    fn new(nom: &str, ip: [u8; 4]) -> Poste {
+        Poste { nom: nom.to_string(), ip, actif: true }
+    }
+
+    // méthode qui lit : &self
+    fn adresse(&self) -> String {
+        format!("{}.{}.{}.{}", self.ip[0], self.ip[1], self.ip[2], self.ip[3])
+    }
+
+    // méthode qui modifie : &mut self
+    fn desactiver(&mut self) {
+        self.actif = false;
+    }
+
+    // méthode qui consomme : self (la valeur n'est plus utilisable après)
+    fn en_nom(self) -> String {
+        self.nom
+    }
+}
+
+fn main() {
+    let mut p = Poste::new("pc-cdi-01", [192, 168, 10, 21]);
+    println!("{}", p.adresse());   // 192.168.10.21
+    p.desactiver();
+    let nom = p.en_nom();          // p est consommé
+    println!("{nom}");
+}
+```
+
+• `new` n'est pas un mot-clé, juste une convention de nom pour un constructeur.
+• `Self` (majuscule) désigne le type en cours : on peut écrire `fn new(...) -> Self`.
+• À l'appel `p.adresse()`, Rust ajoute tout seul le `&` ou le `&mut` nécessaire.
+• Le choix entre `&self`, `&mut self` et `self` applique directement les règles du chapitre 4.
+
+### Les enum : une valeur parmi plusieurs variantes
+```rust
+#[derive(Debug)]
+enum Protocole {
+    Tcp,
+    Udp,
+    Icmp,
+}
+```
+
+Ce n'est pas qu'une liste de constantes : chaque variante peut **porter des données différentes**.
+
+```rust
+#[derive(Debug)]
+enum Regle {
+    Autoriser { port: u16, proto: Protocole },
+    Bloquer(u16),
+    ToutBloquer,
+}
+
+fn decrire(r: &Regle) -> String {
+    match r {
+        Regle::Autoriser { port, proto } => format!("autoriser {port}/{proto:?}"),
+        Regle::Bloquer(port) => format!("bloquer {port}"),
+        Regle::ToutBloquer => String::from("tout bloquer"),
+    }
+}
+
+fn main() {
+    let regles = [
+        Regle::Autoriser { port: 443, proto: Protocole::Tcp },
+        Regle::Bloquer(23),
+        Regle::ToutBloquer,
+    ];
+    for r in &regles {
+        println!("{}", decrire(r));
+    }
+}
+```
+
+Le `match` **déstructure** la variante et donne un nom aux données qu'elle contient. Il est exhaustif : si tu ajoutes plus tard une variante `Journaliser` à `Regle`, chaque `match` qui l'oublie devient une erreur de compilation (E0004). Le compilateur te montre tous les endroits à mettre à jour. C'est pour cette raison qu'on évite le bras `_` sur ses propres enums quand on veut être prévenu des ajouts.
+
+### if let : quand une seule variante t'intéresse
+```rust
+if let Regle::Bloquer(port) = &regles[1] {
+    println!("port bloqué : {port}");
+}
+```
+
+`if let` évite un `match` avec un bras `_ => {}` vide. On peut ajouter un `else`.
+
+### Modéliser plutôt que coder des cas particuliers
+Avec des enums, les **états impossibles deviennent impossibles à écrire**. Comparer :
+• une struct avec `connecte: bool` et `ip: String` qui peut être vide alors que `connecte` vaut `true` (état incohérent) ;
+• `enum Etat { Deconnecte, Connecte { ip: String } }` : il n'y a d'adresse que dans l'état connecté.
+
+### À toi de jouer
+Pour l'inventaire du lycée :
+1. Crée une struct `Equipement` avec `nom: String`, `salle: String` et `etat: Etat`, où `Etat` est une enum : `EnService`, `EnPanne { depuis_jours: u32 }`, `Retire`.
+2. Ajoute `fn new(nom: &str, salle: &str) -> Self` (état `EnService`), une méthode `fn signaler_panne(&mut self)` qui passe l'état à `EnPanne { depuis_jours: 0 }`, et `fn a_traiter(&self) -> bool` qui vaut vrai si l'équipement est en panne depuis plus de 7 jours.
+3. Dans `main`, crée deux équipements, déclare une panne sur l'un, et affiche les deux avec `{:#?}`.
+
+### Correction
+```rust
+#[derive(Debug)]
+enum Etat {
+    EnService,
+    EnPanne { depuis_jours: u32 },
+    Retire,
+}
+
+#[derive(Debug)]
+struct Equipement {
+    nom: String,
+    salle: String,
+    etat: Etat,
+}
+
+impl Equipement {
+    fn new(nom: &str, salle: &str) -> Self {
+        Self { nom: nom.to_string(), salle: salle.to_string(), etat: Etat::EnService }
+    }
+
+    fn signaler_panne(&mut self) {
+        self.etat = Etat::EnPanne { depuis_jours: 0 };
+    }
+
+    fn a_traiter(&self) -> bool {
+        match self.etat {
+            Etat::EnPanne { depuis_jours } => depuis_jours > 7,
+            Etat::EnService | Etat::Retire => false,
+        }
+    }
+}
+
+fn main() {
+    let mut imprimante = Equipement::new("imp-cdi", "CDI");
+    let switch = Equipement::new("sw-b12", "B12");
+    imprimante.signaler_panne();
+    println!("{imprimante:#?}");
+    println!("{switch:#?}");
+    println!("à traiter : {}", imprimante.a_traiter()); // false (0 jour)
+}
+```
+
+Points de contrôle : `imprimante` est déclarée `mut` (sinon E0596 sur `signaler_panne`) ; `a_traiter` liste toutes les variantes, si bien qu'une nouvelle variante oubliée sera signalée ; `#[derive(Debug)]` est nécessaire sur **les deux** types, sinon l'affichage de `Equipement` échoue car son champ `etat` n'est pas affichable. Le compilateur peut avertir que `Retire` n'est jamais construit (`dead_code`) : c'est un avertissement, pas une erreur.
+"""
+
+    quiz {
+      pick: 5
+      question "Que permet #[derive(Debug)] au-dessus d’une struct ?" {
+        - "d'activer le mode debug du compilateur"
+        + "d'afficher la struct avec {:?} ou {:#?}"
+        - "d'afficher la struct avec {}"
+        - "de rendre tous les champs publics"
+        explanation: "derive(Debug) fait générer l'implémentation du trait Debug, utilisée par {:?} et {:#?}. L'affichage avec {} demande le trait Display, qu'on écrit soi-même."
+      }
+      question "Quel paramètre une méthode qui modifie un champ de la struct doit-elle recevoir ?" {
+        - "self"
+        - "&self"
+        + "&mut self"
+        - "aucun paramètre"
+        explanation: "&mut self emprunte l'instance en écriture. &self ne permet que la lecture ; self prend la propriété et consomme l'instance ; une fonction sans self est une fonction associée."
+      }
+      question "Comment appelle-t-on une fonction associée new définie dans impl Poste ?" {
+        - "p.new(...)"
+        + "Poste::new(...)"
+        - "new Poste(...)"
+        - "Poste.new(...)"
+        explanation: "Une fonction associée sans self s'appelle avec le nom du type et ::. Il n'y a pas d'opérateur new en Rust : new est juste un nom de fonction conventionnel."
+      }
+      question "Après l’appel p.en_nom() où la méthode prend self, que devient p ?" {
+        - "p est inchangée"
+        + "p a été déplacée dans la méthode et n'est plus utilisable"
+        - "p est remise à zéro"
+        - "p devient une référence"
+        explanation: "self par valeur prend la propriété de l'instance : elle est consommée. Utiliser p ensuite donne E0382. C'est utile pour des conversions qui transforment la valeur."
+      }
+      question "Une enum Regle reçoit une nouvelle variante. Que se passe-t-il pour un match sur Regle qui ne la traite pas et n’a pas de bras _ ?" {
+        - "la nouvelle variante est ignorée en silence"
+        - "le programme panique quand la variante apparaît"
+        + "la compilation échoue avec une erreur de match non exhaustif"
+        - "le premier bras est utilisé par défaut"
+        explanation: "Le match doit être exhaustif : le compilateur signale chaque match qui oublie la nouvelle variante (E0004). Un bras _ masquerait ce signal, c'est pourquoi on l'évite sur ses propres enums."
+      }
+      question "Que fait la ligne Regle::Bloquer(port) => ... dans un match ?" {
+        - "elle bloque le port"
+        + "elle reconnaît la variante Bloquer et nomme port la valeur qu'elle contient"
+        - "elle crée une nouvelle règle"
+        - "elle compare port à la variable du même nom"
+        explanation: "Un motif déstructure la valeur : port devient une nouvelle variable liée à la donnée de la variante. Il ne compare pas avec une variable existante du même nom."
+      }
+      question "Quand utiliser if let plutôt que match ?" {
+        - "quand il y a plus de trois variantes"
+        + "quand une seule variante t'intéresse et que les autres ne demandent rien"
+        - "quand la valeur est un entier"
+        - "jamais, if let est déconseillé"
+        explanation: "if let Variante(x) = valeur évite un match avec un bras _ vide. Si plusieurs variantes demandent un traitement, match reste plus clair et garde le contrôle d'exhaustivité."
+      }
+      question "Dans let p2 = Poste { nom: String::from(b), ..p1 };, à quoi sert ..p1 ?" {
+        - "à copier p1 entièrement, y compris le nom"
+        + "à reprendre depuis p1 tous les champs qui ne sont pas écrits explicitement"
+        - "à fusionner les noms des deux postes"
+        - "à rendre p2 mutable"
+        explanation: "La syntaxe de mise à jour reprend les champs restants de p1. Attention : les champs non Copy (comme une String) sont déplacés, et p1 peut ne plus être utilisable en entier ensuite."
+      }
+      question "Quel est l’intérêt d’une struct tuple comme struct Port(u16); ?" {
+        - "elle est plus rapide qu'un u16"
+        + "elle crée un type distinct qu'on ne peut pas confondre avec un autre u16"
+        - "elle permet d'avoir des champs nommés"
+        - "elle rend la valeur mutable"
+        explanation: "Port et u16 sont deux types différents : une fonction qui attend un Port refuse un simple nombre ou un autre type enveloppé. On accède à la valeur avec .0. Il n'y a aucun coût à l'exécution."
+      }
+      question "Pourquoi enum Etat { Deconnecte, Connecte { ip: String } } est-il plus sûr qu’une struct avec connecte: bool et ip: String ?" {
+        - "parce que les enums prennent moins de mémoire"
+        + "parce qu'une adresse ne peut exister que dans l'état connecté : l'état incohérent devient impossible à écrire"
+        - "parce que les enums sont immuables"
+        - "parce que String est interdite dans une struct"
+        explanation: "Avec la struct, on peut avoir connecte = true et une ip vide, ou l'inverse. L'enum attache les données à la variante qui les utilise : le compilateur empêche l'état incohérent."
+      }
+      question "Que donne {:?} sur une struct sans #[derive(Debug)] ?" {
+        - "le nom du type seulement"
+        - "l'adresse mémoire de la valeur"
+        + "une erreur de compilation : le type n’implémente pas Debug"
+        - "une chaîne vide"
+        explanation: "Le format {:?} exige le trait Debug. Sans derive ni implémentation manuelle, la compilation échoue en indiquant que le type n'implémente pas Debug."
+      }
+      question "Dans impl Poste, que désigne Self avec une majuscule ?" {
+        - "l'instance en cours"
+        + "le type Poste lui-même"
+        - "le module courant"
+        - "le type de retour de main"
+        explanation: "Self est un alias du type pour lequel on écrit le bloc impl. self en minuscule est l'instance reçue par une méthode."
+      }
+    }
+  }
+
+  module "option-result-erreurs" {
+    title: "Chapitre 6 : Option, Result et gestion des erreurs"
+    duration: "40min"
+    content: """
+### Pas de null en Rust
+Dans beaucoup de langages, n'importe quelle référence peut valoir `null`, et l'oubli d'un test donne une `NullPointerException` ou une erreur de segmentation. Rust n'a pas de `null`. L'absence possible d'une valeur est écrite dans le type, avec l'enum de la bibliothèque standard :
+
+```rust
+enum Option<T> {
+    Some(T),
+    None,
+}
+```
+
+`T` est un **paramètre de type** : `Option<u16>` peut contenir un `u16` ou rien. On ne peut pas utiliser un `Option<u16>` comme un `u16` : `Some(22) + 1` ne compile pas. Le compilateur t'oblige à traiter le cas `None`.
+
+```rust
+fn port_du_service(nom: &str) -> Option<u16> {
+    match nom {
+        "ssh" => Some(22),
+        "dns" => Some(53),
+        "https" => Some(443),
+        _ => None,
+    }
+}
+
+fn main() {
+    match port_du_service("ssh") {
+        Some(p) => println!("port {p}"),
+        None => println!("service inconnu"),
+    }
+    let p = port_du_service("ftp").unwrap_or(0); // 0 si None
+    println!("{p}");
+}
+```
+
+Beaucoup de fonctions standard renvoient une `Option` : `v.get(i)`, `v.first()`, `v.pop()`, `texte.find(' ')`, `iter.max()`, `map.get(&cle)`.
+
+### Result : une opération qui peut échouer
+```rust
+enum Result<T, E> {
+    Ok(T),
+    Err(E),
+}
+```
+
+`Ok` contient le résultat, `Err` contient l'**erreur** qui explique l'échec. Exemples :
+• `"8080".parse::<u16>()` renvoie `Ok(8080)` ;
+• `"70000".parse::<u16>()` renvoie une erreur `number too large to fit in target type` ;
+• `"abc".parse::<u16>()` renvoie `invalid digit found in string` ;
+• `std::fs::read_to_string("absent.txt")` renvoie une erreur `No such file or directory (os error 2)` sous Linux.
+
+Un `Result` ignoré déclenche un avertissement (`unused Result that must be used`) : une erreur ne disparaît pas en silence.
+
+### Extraire la valeur : les méthodes courantes
+| Méthode | Si Some/Ok | Si None/Err |
+|---|---|---|
+| `unwrap()` | la valeur | **panique** |
+| `expect("message")` | la valeur | panique avec ton message |
+| `unwrap_or(valeur)` | la valeur | `valeur` |
+| `unwrap_or_default()` | la valeur | la valeur par défaut du type (0, chaîne vide…) |
+| `map(f)` | applique `f` à l'intérieur | reste None/Err |
+| `ok_or(err)` (Option) | `Ok(valeur)` | `Err(err)` |
+| `ok()` (Result) | `Some(valeur)` | `None` |
+| `is_some()` / `is_ok()` | `true` | `false` |
+
+Une **panique** arrête le thread en cours en affichant un message comme `called Option::unwrap() on a None value` ; si c'est le thread principal, le programme s'arrête avec le code de sortie 101. La variable d'environnement `RUST_BACKTRACE=1` affiche la pile d'appels.
+
+Quand utiliser `unwrap` ou `expect` ? Dans un test, un prototype, ou quand tu **sais** que l'échec est impossible, et dans ce cas `expect` documente pourquoi : `"127.0.0.1".parse::<IpAddr>().expect("adresse écrite en dur valide")`. Pour une donnée qui vient de l'extérieur (fichier, saisie, réseau), une erreur est un cas **normal** : on la traite ou on la transmet, on ne panique pas.
+
+### L'opérateur ? : transmettre l'erreur à l'appelant
+```rust
+use std::fs;
+use std::io;
+
+fn premiere_ligne(chemin: &str) -> Result<String, io::Error> {
+    let contenu = fs::read_to_string(chemin)?;
+    Ok(contenu.lines().next().unwrap_or("").to_string())
+}
+```
+
+`expression?` signifie : si c'est `Ok(v)`, continue avec `v` ; si c'est `Err(e)`, **sors de la fonction tout de suite** en renvoyant `Err(e)`. C'est l'équivalent court de :
+
+```rust
+let contenu = match fs::read_to_string(chemin) {
+    Ok(c) => c,
+    Err(e) => return Err(e),
+};
+```
+
+Règles :
+• `?` ne s'utilise que dans une fonction qui renvoie un `Result` (ou une `Option`, pour un `?` appliqué à une `Option`). Dans un `main` qui renvoie `()`, le compilateur refuse (**E0277** : `the ? operator can only be used in a function that returns Result or Option`).
+• Au passage, `?` **convertit** l'erreur dans le type d'erreur de la fonction, si une conversion `From` existe.
+
+### main peut renvoyer un Result
+```rust
+use std::error::Error;
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let n: u16 = "8080".parse()?;
+    let texte = std::fs::read_to_string("/etc/hostname")?;
+    println!("{n} {}", texte.trim());
+    Ok(())
+}
+```
+
+`Box<dyn Error>` veut dire « n'importe quelle erreur » : `?` y convertit aussi bien une erreur de `parse` qu'une erreur d'entrée-sortie. Si `main` renvoie `Err`, Rust affiche `Error: ` suivi de la forme Debug de l'erreur sur la sortie d'erreur, et le programme se termine avec un code d'échec (1). Pratique pour un petit outil ; pour un message plus propre, on affiche soi-même l'erreur (chapitre 10).
+
+### Ton propre type d'erreur
+Pour une bibliothèque ou un programme plus gros, on décrit les erreurs possibles dans une enum :
+
+```rust
+use std::fmt;
+use std::num::ParseIntError;
+
+#[derive(Debug)]
+enum ErreurConfig {
+    SansEgal(String),
+    PortInvalide(ParseIntError),
+}
+
+impl fmt::Display for ErreurConfig {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            ErreurConfig::SansEgal(ligne) => write!(f, "ligne sans signe égal : {ligne}"),
+            ErreurConfig::PortInvalide(e) => write!(f, "port invalide : {e}"),
+        }
+    }
+}
+
+impl std::error::Error for ErreurConfig {}
+
+impl From<ParseIntError> for ErreurConfig {
+    fn from(e: ParseIntError) -> Self {
+        ErreurConfig::PortInvalide(e)
+    }
+}
+
+fn lire_port(ligne: &str) -> Result<u16, ErreurConfig> {
+    let valeur = match ligne.split_once('=') {
+        Some((_, v)) => v,
+        None => return Err(ErreurConfig::SansEgal(ligne.to_string())),
+    };
+    let port = valeur.trim().parse::<u16>()?; // ParseIntError converti par From
+    Ok(port)
+}
+
+fn main() {
+    for ligne in ["port = 8080", "port 8080", "port = 99999"] {
+        match lire_port(ligne) {
+            Ok(p) => println!("ok : {p}"),
+            Err(e) => println!("erreur : {e}"),
+        }
+    }
+}
+```
+
+Sortie :
+
+```text
+ok : 8080
+erreur : ligne sans signe égal : port 8080
+erreur : port invalide : number too large to fit in target type
+```
+
+• `split_once('=')` coupe au premier `=` et renvoie `Option<(&str, &str)>`.
+• Le trait `Display` donne le message lisible, `Debug` la forme technique ; `std::error::Error` fait de l'enum une vraie erreur, compatible avec `Box<dyn Error>`.
+• Grâce à `From`, le `?` transforme l'erreur de `parse` en `ErreurConfig::PortInvalide`.
+• Dans de vrais projets, les crates `thiserror` (bibliothèques) et `anyhow` (programmes) écrivent ce code répétitif pour toi.
+
+### Panique ou Result ?
+• **Panique** : un bug du programme, un état qui ne devrait jamais arriver (index calculé faux, invariant cassé).
+• **Result** : une situation attendue dans la vraie vie (fichier absent, saisie invalide, réseau coupé). L'appelant décide quoi faire.
+
+### À toi de jouer
+1. Écris `fn octet(texte: &str) -> Option<u8>` qui renvoie l'octet si `texte` est un nombre de 0 à 255, `None` sinon. Utilise `parse` et `.ok()`.
+2. Écris `fn lire_ipv4(texte: &str) -> Result<[u8; 4], String>` qui découpe sur les points et renvoie `Err` avec un message clair si le nombre de parties n'est pas 4 ou si une partie n'est pas un octet valide. Teste avec `192.168.10.1`, `10.0.0`, `10.0.0.300` et `a.b.c.d`.
+3. Pourquoi ce code ne compile-t-il pas, et comment le corriger de deux façons ?
+
+```rust
+fn main() {
+    let n: i32 = "12".parse()?;
+    println!("{n}");
+}
+```
+
+### Correction
+1. Code :
+
+```rust
+fn octet(texte: &str) -> Option<u8> {
+    texte.parse::<u8>().ok()
+}
+```
+
+`parse::<u8>` refuse déjà les valeurs au-delà de 255, les nombres négatifs et les lettres ; `.ok()` transforme le `Result` en `Option`.
+2. Code :
+
+```rust
+fn lire_ipv4(texte: &str) -> Result<[u8; 4], String> {
+    let parties: Vec<&str> = texte.split('.').collect();
+    if parties.len() != 4 {
+        return Err(format!("{texte} : 4 parties attendues, {} trouvées", parties.len()));
+    }
+    let mut ip = [0u8; 4];
+    for (i, partie) in parties.iter().enumerate() {
+        ip[i] = octet(partie).ok_or(format!("{texte} : octet invalide {partie}"))?;
+    }
+    Ok(ip)
+}
+
+fn main() {
+    for t in ["192.168.10.1", "10.0.0", "10.0.0.300", "a.b.c.d"] {
+        println!("{:?}", lire_ipv4(t));
+    }
+}
+```
+
+Sortie : `Ok([192, 168, 10, 1])`, puis `Err("10.0.0 : 4 parties attendues, 3 trouvées")`, `Err("10.0.0.300 : octet invalide 300")` et `Err("a.b.c.d : octet invalide a")`. `ok_or` change le `None` en `Err(message)`, puis `?` renvoie cette erreur. Dans un vrai programme, la bibliothèque standard fait déjà ce travail : `"192.168.10.1".parse::<std::net::Ipv4Addr>()`.
+3. `?` est utilisé dans un `main` qui renvoie `()` : erreur E0277. Correction 1 : `fn main() -> Result<(), Box<dyn std::error::Error>>` et `Ok(())` à la fin. Correction 2 : traiter l'erreur sur place avec `match` ou `unwrap_or`, par exemple `let n: i32 = "12".parse().unwrap_or(0);`.
+"""
+
+    quiz {
+      pick: 5
+      question "Comment Rust représente-t-il une valeur qui peut être absente ?" {
+        - "avec null"
+        + "avec le type Option<T> et ses variantes Some et None"
+        - "avec une exception NoValue"
+        - "avec la valeur -1 par convention"
+        explanation: "Rust n'a pas de null : l'absence est écrite dans le type Option<T>. Le compilateur oblige à traiter None avant d'utiliser la valeur, ce qui supprime les erreurs de pointeur nul."
+      }
+      question "Que renvoie la méthode get(10) sur un Vec de 3 éléments ?" {
+        - "une panique index out of bounds"
+        - "0"
+        + "None"
+        - "le dernier élément"
+        explanation: "get renvoie une Option : Some(&élément) si l'index existe, None sinon. C'est l'accès par v[10] qui provoque une panique."
+      }
+      question "Que fait l’opérateur ? appliqué à un Result qui vaut Err(e) ?" {
+        - "il provoque une panique"
+        - "il ignore l'erreur et continue"
+        + "il sort immédiatement de la fonction en renvoyant l'erreur, convertie si besoin"
+        - "il remplace l'erreur par la valeur par défaut"
+        explanation: "? renvoie Err(e) à l'appelant (après conversion par From) et continue avec la valeur si c'est Ok. Il ne panique pas, contrairement à unwrap."
+      }
+      question "Pourquoi le compilateur refuse-t-il ? dans un main déclaré fn main() ?" {
+        - "? est interdit dans main"
+        + "main renvoie () et ? a besoin d'une fonction qui renvoie Result ou Option"
+        - "il faut importer std::ops::Try"
+        - "? ne fonctionne qu'avec Option"
+        explanation: "L'opérateur doit pouvoir renvoyer l'erreur : la fonction doit donc renvoyer un Result ou une Option (E0277). On déclare fn main() -> Result<(), Box<dyn Error>> ou on traite l'erreur sur place."
+      }
+      question "Que donne la conversion 70000 vers u16 avec parse ?" {
+        - "Ok(4464)"
+        - "Ok(65535)"
+        + "Err avec le message number too large to fit in target type"
+        - "une panique"
+        explanation: "parse vérifie la plage du type : 70000 dépasse 65535, donc Err. Contrairement à as, parse ne tronque jamais. Elle ne panique pas non plus : c'est à l'appelant de traiter le Result."
+      }
+      question "Quelle est la différence entre unwrap() et expect(message) ?" {
+        - "expect ne panique jamais"
+        + "les deux paniquent en cas d'échec, mais expect affiche ton message qui explique pourquoi l'échec n'était pas prévu"
+        - "unwrap renvoie une valeur par défaut"
+        - "expect fonctionne seulement sur Result"
+        explanation: "Les deux extraient la valeur ou paniquent. expect ajoute un message qui aide au diagnostic et documente l'hypothèse. Pour une valeur de repli, on utilise unwrap_or."
+      }
+      question "Quand une panique dans le thread principal arrête le programme, quel code de sortie est renvoyé par défaut ?" {
+        - "0"
+        - "1"
+        + "101"
+        - "255"
+        explanation: "Un programme Rust qui panique dans le thread principal se termine avec le code 101. Un main qui renvoie Err se termine avec un code d'échec, 1 sur les systèmes courants."
+      }
+      question "Dans quel cas un Result est-il préférable à une panique ?" {
+        - "quand un invariant interne du programme est cassé"
+        + "quand le fichier demandé par l'utilisateur n'existe pas"
+        - "quand un index calculé par le programme est faux"
+        - "jamais, une panique est toujours plus sûre"
+        explanation: "Un fichier absent est une situation normale dans la vraie vie : on renvoie une erreur que l'appelant peut traiter. La panique est réservée aux bugs, quand le programme est dans un état qui ne devrait pas exister."
+      }
+      question "À quoi sert impl From<ParseIntError> for ErreurConfig ?" {
+        - "à afficher l'erreur avec {}"
+        + "à permettre à ? de convertir automatiquement une ParseIntError en ErreurConfig"
+        - "à rendre ErreurConfig copiable"
+        - "à transformer ErreurConfig en entier"
+        explanation: "L'opérateur ? appelle From::from sur l'erreur avant de la renvoyer. Avec cette implémentation, parse()? fonctionne dans une fonction qui renvoie Result<_, ErreurConfig>. L'affichage avec {} vient du trait Display."
+      }
+      question "Que renvoie la méthode ok() appliquée à Err(e) ?" {
+        - "Ok(e)"
+        + "None"
+        - "Some(e)"
+        - "une panique"
+        explanation: "ok() transforme un Result en Option : Ok(v) devient Some(v) et Err(e) devient None, l'erreur est jetée. Dans l'autre sens, ok_or transforme une Option en Result."
+      }
+      question "Que se passe-t-il si un main déclaré -> Result<(), Box<dyn Error>> renvoie Err ?" {
+        - "le programme panique avec le code 101"
+        - "rien n'est affiché et le code de sortie est 0"
+        + "Error: suivi de la forme Debug de l'erreur est affiché sur la sortie d'erreur, avec un code d'échec"
+        - "le programme redémarre"
+        explanation: "Rust affiche l'erreur en format Debug précédée de Error: sur stderr et se termine avec un code d'échec. Pour un message plus lisible, on affiche soi-même l'erreur avec eprintln! puis process::exit."
+      }
+      question "Pourquoi Some(5) + 1 ne compile-t-il pas ?" {
+        - "on ne peut pas additionner des i32"
+        + "un Option<i32> n'est pas un i32 : il faut d'abord traiter le cas None"
+        - "il faudrait écrire Some(5 + 1.0)"
+        - "Some ne peut contenir que des chaînes"
+        explanation: "Option<i32> et i32 sont deux types différents. Le compilateur force à extraire la valeur (match, if let, unwrap_or, map) pour qu'aucun None ne soit utilisé par erreur. Par exemple Some(5).map(|x| x + 1) donne Some(6)."
+      }
+    }
+  }
+
+  module "collections-iterateurs" {
+    title: "Chapitre 7 : collections et itérateurs"
+    duration: "35min"
+    content: """
+### Vec<T> : une liste qui grandit
+Un tableau `[T; N]` a une taille fixée à la compilation. Quand tu ne connais pas le nombre d'éléments à l'avance (lignes d'un fichier, ports trouvés, utilisateurs), tu utilises un vecteur `Vec<T>`. Ses données sont sur le tas et il grandit à la demande.
+
+```rust
+let mut ports: Vec<u16> = Vec::new();
+ports.push(22);
+ports.push(443);
+let autres = vec![80, 8080];
+ports.extend(&autres);
+println!("{} ports : {:?}", ports.len(), ports);
+```
+
+Sortie : `4 ports : [22, 443, 80, 8080]`.
+
+Deux façons de lire un élément, avec deux comportements différents :
+
+| Écriture | Si l'indice existe | Si l'indice n'existe pas |
+|---|---|---|
+| `ports[1]` | `443` | le programme panique : `index out of bounds: the len is 4 but the index is 10` |
+| `ports.get(1)` | `Some(&443)` | `None`, à traiter avec `match`, `if let` ou `unwrap_or` |
+
+Utilise `get` quand l'indice vient de l'extérieur (fichier, saisie, réseau). Une panique sur une donnée reçue, c'est un déni de service gratuit.
+
+Pour parcourir un vecteur, choisis ce que la boucle a le droit de faire :
+- `for p in &ports` : lecture seule, `p` est un `&u16` ;
+- `for p in &mut ports` : modification, par exemple `*p += 1` ;
+- `for p in ports` : la boucle prend la propriété, le vecteur n'est plus utilisable après.
+
+Les règles d'emprunt du chapitre 4 s'appliquent aussi aux collections. Ce code est refusé :
+
+```rust
+let mut v = vec![1, 2, 3];
+let premier = &v[0];
+v.push(4);              // error[E0502]: cannot borrow `v` as mutable because it is also borrowed as immutable
+println!("{premier}");
+```
+
+La raison est concrète : `push` peut déplacer tout le contenu du vecteur vers une zone plus grande du tas, et `premier` pointerait alors vers une zone libérée. En C, ce bug compile.
+
+### String et &str
+`String` est une chaîne qui t'appartient et que tu peux modifier ; `&str` est une vue en lecture sur du texte (une tranche, vue au chapitre 4). Les deux contiennent toujours de l'UTF-8 valide.
+
+```rust
+let mut s = String::from("serveur");
+s.push_str("-web");
+s.push('1');
+let complet = format!("{s}.lycee.lan");
+println!("{complet}");                 // serveur-web1.lycee.lan
+println!("{}", "café".len());          // 5
+println!("{}", "café".chars().count()); // 4
+```
+
+`len()` compte des **octets**, pas des caractères : `é` occupe 2 octets en UTF-8. C'est pour cela que `s[0]` ne compile pas sur une `String` : un indice d'octet pourrait tomber au milieu d'un caractère. On passe par `chars()`, ou par une tranche `&s[0..3]` quand on sait qu'on coupe sur une frontière de caractère (sinon panique).
+
+Méthodes utiles pour analyser du texte : `trim()`, `lines()`, `split_whitespace()`, `split(',')`, `split_once(' ')`, `contains("Failed")`, `starts_with("#")`, `to_lowercase()`, `replace("a", "b")`, `parse::<u16>()`.
+
+### HashMap : associer une clé à une valeur
+Une table de hachage `HashMap<K, V>` associe des clés à des valeurs, comme un dictionnaire Python. Il faut l'importer :
+
+```rust
+use std::collections::HashMap;
+
+let texte = "ssh http ssh dns ssh http";
+let mut compte: HashMap<&str, u32> = HashMap::new();
+for service in texte.split_whitespace() {
+    *compte.entry(service).or_insert(0) += 1;
+}
+println!("{:?}", compte.get("ssh"));   // Some(3)
+println!("{:?}", compte.get("ftp"));   // None
+```
+
+La ligne `*compte.entry(service).or_insert(0) += 1;` est l'idiome à retenir : `entry` cherche la clé, `or_insert(0)` crée l'entrée à 0 si elle manque, et renvoie une référence mutable `&mut u32` vers la valeur. L'étoile déréférence cette référence pour ajouter 1.
+
+À savoir :
+- `insert(k, v)` sur une clé déjà présente remplace la valeur et renvoie l'ancienne dans un `Some` ;
+- l'ordre de parcours d'une `HashMap` n'est **pas** garanti et peut changer d'une exécution à l'autre ;
+- si tu veux les clés triées, utilise `BTreeMap` (même interface, clés toujours dans l'ordre), ou copie les paires dans un `Vec` et trie-le.
+
+### Itérateurs et fermetures
+Un itérateur produit des éléments un par un. On enchaîne des **adaptateurs** (qui transforment) et on termine par un **consommateur** (qui produit le résultat). Les fonctions anonymes `|n| n * 2` s'appellent des fermetures (closures).
+
+```rust
+let nombres = vec![3, 8, 12, 5];
+let doubles: Vec<i32> = nombres.iter().map(|n| n * 2).collect();
+let total: i32 = nombres.iter().sum();
+let grands = nombres.iter().filter(|n| **n > 4).count();
+println!("{doubles:?} {total} {grands}");   // [6, 16, 24, 10] 28 3
+```
+
+| Adaptateurs (paresseux) | Consommateurs (lancent le calcul) |
+|---|---|
+| `map`, `filter`, `filter_map`, `enumerate`, `zip`, `take`, `skip`, `rev` | `collect`, `sum`, `count`, `max`, `min`, `find`, `any`, `all`, `for` |
+
+Les adaptateurs sont **paresseux** : `nombres.iter().map(|n| n * 2);` seul ne calcule rien, et le compilateur avertit `unused Map that must be used`. Le travail ne commence qu'au consommateur.
+
+Trois façons d'obtenir un itérateur sur un `Vec` :
+- `iter()` donne des `&T` (le vecteur reste utilisable) ;
+- `iter_mut()` donne des `&mut T` ;
+- `into_iter()` donne des `T` et consomme le vecteur.
+
+Dans `filter(|n| **n > 4)`, il y a deux étoiles car `iter()` donne des `&i32` et `filter` passe une référence vers chaque élément, donc un `&&i32`.
+
+### À toi de jouer
+Le serveur web du lycée produit ce journal simplifié (méthode, chemin, code de réponse) :
+
+```text
+GET /index.html 200
+GET /admin 403
+POST /login 200
+GET /admin 403
+GET /favicon.ico 404
+```
+
+1. Dans un projet `cargo new codes`, mets ce texte dans une variable `journal` et compte le nombre de requêtes par code de réponse avec une `HashMap<u16, u32>`. Affiche les codes dans l'ordre croissant.
+2. Avec une seule chaîne d'itérateurs, compte les réponses d'erreur client (codes 400 à 499).
+3. Pourquoi `let x = &v[0]; v.clear(); println!("{x}");` est-il refusé ?
+
+### Correction
+1. et 2. Code :
+
+```rust
+use std::collections::HashMap;
+
+fn main() {
+    let journal = "GET /index.html 200
+GET /admin 403
+POST /login 200
+GET /admin 403
+GET /favicon.ico 404";
+
+    let mut par_code: HashMap<u16, u32> = HashMap::new();
+    for ligne in journal.lines() {
+        let champs: Vec<&str> = ligne.split_whitespace().collect();
+        if champs.len() != 3 {
+            continue;
+        }
+        if let Ok(code) = champs[2].parse::<u16>() {
+            *par_code.entry(code).or_insert(0) += 1;
+        }
+    }
+
+    let mut codes: Vec<(&u16, &u32)> = par_code.iter().collect();
+    codes.sort();
+    for (code, n) in codes {
+        println!("{code} : {n}");
+    }
+
+    let erreurs_client = journal
+        .lines()
+        .filter_map(|l| l.split_whitespace().nth(2))
+        .filter_map(|c| c.parse::<u16>().ok())
+        .filter(|c| (400..500).contains(c))
+        .count();
+    println!("erreurs 4xx : {erreurs_client}");
+}
+```
+
+Sortie attendue :
+
+```text
+200 : 2
+403 : 2
+404 : 1
+erreurs 4xx : 3
+```
+
+Le tri passe par un `Vec`, car l'ordre d'une `HashMap` n'est pas garanti. Les lignes mal formées sont ignorées au lieu de faire paniquer le programme. `filter_map` garde seulement les `Some` : il sert à la fois à ignorer les lignes sans troisième champ et les codes non numériques.
+3. `x` emprunte le vecteur en lecture, `clear()` a besoin d'un emprunt mutable, et `x` est encore utilisé après : erreur E0502. Après `clear()`, `x` désignerait un élément qui n'existe plus.
+"""
+
+    codeblock "rust" {
+      title: "Compter les occurrences avec une HashMap et trier le résultat"
+      code: """
+use std::collections::HashMap;
+
+fn main() {
+    let texte = "ssh http ssh dns ssh http";
+    let mut compte: HashMap<&str, u32> = HashMap::new();
+    for service in texte.split_whitespace() {
+        *compte.entry(service).or_insert(0) += 1;
+    }
+
+    let mut liste: Vec<(&str, u32)> = compte.into_iter().collect();
+    liste.sort_by(|a, b| b.1.cmp(&a.1));
+    for (service, n) in liste {
+        println!("{service:<6} {n}");
+    }
+}
+// ssh    3
+// http   2
+// dns    1
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Que renvoie \"café\".len() en Rust ?" {
+        - "4"
+        + "5"
+        - "6"
+        - "une erreur de compilation"
+        explanation: "len() compte les octets de la chaîne UTF-8. Le caractère é occupe 2 octets, donc c, a, f, é donnent 5 octets. Pour compter les caractères, on écrit chars().count(), qui renvoie 4."
+      }
+      question "Un vecteur contient 4 éléments. Que se passe-t-il avec v[10] ?" {
+        - "la valeur 0 est renvoyée"
+        - "None est renvoyé"
+        + "le programme panique avec index out of bounds"
+        - "le vecteur est agrandi automatiquement"
+        explanation: "L'accès par crochets vérifie l'indice à l'exécution et panique s'il est hors limites : jamais de lecture hors du tableau comme en C. Pour obtenir None au lieu d'une panique, on utilise v.get(10)."
+      }
+      question "Pourquoi s[0] ne compile-t-il pas sur une String ?" {
+        - "parce qu'une String est toujours vide à la création"
+        + "parce qu'un indice d'octet pourrait couper un caractère UTF-8 en deux"
+        - "parce qu'il faut écrire s(0)"
+        - "parce que les String sont immuables"
+        explanation: "Une String est une suite d'octets UTF-8 où un caractère occupe de 1 à 4 octets. Rust refuse l'indexation par entier pour éviter de renvoyer un morceau de caractère. On passe par chars(), par exemple s.chars().next()."
+      }
+      question "Dans *compte.entry(cle).or_insert(0) += 1, que renvoie or_insert(0) ?" {
+        - "une copie de la valeur"
+        - "un booléen qui dit si la clé existait"
+        + "une référence mutable vers la valeur, créée à 0 si la clé manquait"
+        - "la HashMap entière"
+        explanation: "or_insert insère la valeur par défaut seulement si la clé est absente, puis renvoie un &mut V. L'étoile déréférence cette référence pour modifier la valeur stockée dans la table."
+      }
+      question "Tu parcours une HashMap avec for (k, v) in &table. Dans quel ordre arrivent les paires ?" {
+        - "dans l'ordre d'insertion"
+        - "dans l'ordre alphabétique des clés"
+        + "dans un ordre non garanti, qui peut changer d'une exécution à l'autre"
+        - "dans l'ordre décroissant des valeurs"
+        explanation: "La HashMap range les clés selon leur hachage, et Rust utilise par défaut un hachage avec une graine aléatoire. Pour des clés triées, on utilise BTreeMap ou on trie un Vec de paires."
+      }
+      question "Que fait la ligne nombres.iter().map(|n| n * 2); seule dans une fonction ?" {
+        - "elle double chaque élément du vecteur sur place"
+        - "elle affiche les doubles"
+        + "rien : les adaptateurs sont paresseux, et le compilateur signale un Map inutilisé"
+        - "elle provoque une erreur de compilation"
+        explanation: "map ne fait que préparer un calcul. Sans consommateur (collect, sum, for, count…), aucun élément n'est traité. Le compilateur émet un avertissement unused Map that must be used, mais le code compile."
+      }
+      question "Quelle est la différence entre v.iter() et v.into_iter() sur un Vec ?" {
+        - "aucune, ce sont deux noms pour la même méthode"
+        + "iter() prête des &T et laisse v utilisable, into_iter() donne des T et consomme v"
+        - "iter() est plus lent car il copie chaque élément"
+        - "into_iter() ne fonctionne que sur les tableaux de taille fixe"
+        explanation: "iter() emprunte le vecteur : il reste utilisable ensuite. into_iter() prend la propriété : chaque élément est déplacé hors du vecteur, qui n'existe plus après. C'est aussi ce que fait for x in v sans &."
+      }
+      question "Pourquoi ce code est-il refusé ? let p = &v[0]; v.push(9); println!(\"{p}\");" {
+        - "parce que push n'existe pas sur Vec"
+        - "parce que v n'est pas déclaré avec un type explicite"
+        + "parce que p emprunte v en lecture alors que push a besoin d'un emprunt mutable"
+        - "parce qu'on ne peut pas afficher une référence"
+        explanation: "C'est l'erreur E0502. push peut réallouer le vecteur ailleurs sur le tas : p pointerait alors vers une mémoire libérée. Si p n'était plus utilisé après push, le code compilerait."
+      }
+      question "Que renvoie table.insert(\"ssh\", 22) si la clé ssh existait déjà avec la valeur 2222 ?" {
+        - "None, et la valeur reste 2222"
+        + "Some(2222), et la valeur devient 22"
+        - "une erreur de clé en double"
+        - "Some(22), et la table contient deux entrées ssh"
+        explanation: "insert remplace la valeur d'une clé existante et renvoie l'ancienne dans un Some. Si la clé était absente, il renvoie None. Une HashMap n'a jamais deux entrées pour la même clé."
+      }
+      question "Tu veux une table dont les clés sont toujours parcourues dans l'ordre croissant. Que choisis-tu ?" {
+        - "HashMap avec l'option sorted"
+        + "BTreeMap"
+        - "Vec<HashMap>"
+        - "HashSet"
+        explanation: "BTreeMap offre presque la même interface que HashMap, mais garde ses clés triées. HashSet ne stocke que des clés sans valeur et n'est pas trié non plus."
+      }
+      question "Que contient mots après let mots: Vec<&str> = \"  ip   route  \".split_whitespace().collect(); ?" {
+        - "[\"\", \"ip\", \"\", \"route\", \"\"]"
+        + "[\"ip\", \"route\"]"
+        - "[\"  ip   route  \"]"
+        - "[\"ip route\"]"
+        explanation: "split_whitespace découpe sur n'importe quelle suite d'espaces et ignore les espaces en début et en fin. split(' ') produirait au contraire des chaînes vides entre les espaces multiples."
+      }
+      question "Que vaut vec![3, 8, 12, 5].iter().filter(|n| **n > 4).count() ?" {
+        - "2"
+        + "3"
+        - "4"
+        - "28"
+        explanation: "8, 12 et 5 sont strictement supérieurs à 4, soit 3 éléments. Les deux étoiles viennent de iter(), qui donne des &i32, et de filter, qui passe une référence vers chaque élément."
+      }
+      question "À quoi sert filter_map dans une chaîne d'itérateurs ?" {
+        - "à trier puis filtrer les éléments"
+        - "à appliquer deux fonctions à la suite sur chaque élément"
+        + "à appliquer une fonction qui renvoie une Option et à ne garder que les valeurs Some"
+        - "à supprimer les doublons"
+        explanation: "filter_map combine map et filter : les None sont écartés, les Some(x) donnent x. Il est pratique avec parse().ok() pour ignorer les lignes mal formées sans paniquer."
+      }
+    }
+  }
+
+  module "traits-generiques" {
+    title: "Chapitre 8 : traits et génériques"
+    duration: "35min"
+    content: """
+### Un trait décrit un comportement
+Un trait est une liste de méthodes qu'un type promet de fournir. C'est proche d'une interface en Java ou en C#. Exemple : un petit outil de supervision qui vérifie des disques et des services.
+
+```rust
+trait Sonde {
+    fn nom(&self) -> String;
+    fn verifier(&self) -> bool;
+
+    // méthode par défaut : les types peuvent la garder ou la redéfinir
+    fn rapport(&self) -> String {
+        let etat = if self.verifier() { "OK" } else { "ECHEC" };
+        format!("[{}] {}", etat, self.nom())
+    }
+}
+
+struct Disque {
+    point: String,
+    utilise_pct: u8,
+}
+
+struct Service {
+    nom: String,
+    actif: bool,
+}
+
+impl Sonde for Disque {
+    fn nom(&self) -> String {
+        format!("disque {}", self.point)
+    }
+    fn verifier(&self) -> bool {
+        self.utilise_pct < 90
+    }
+}
+
+impl Sonde for Service {
+    fn nom(&self) -> String {
+        format!("service {}", self.nom)
+    }
+    fn verifier(&self) -> bool {
+        self.actif
+    }
+}
+```
+
+`impl Sonde for Disque` doit fournir toutes les méthodes sans corps (`nom`, `verifier`). `rapport` a un corps : c'est une **méthode par défaut**, que `Disque` et `Service` reçoivent sans rien écrire.
+
+Une limite à connaître, la règle de cohérence (dite règle de l'orphelin) : tu peux implémenter un trait pour un type seulement si le trait **ou** le type est défini dans ton paquet. `impl Sonde for String` est accepté (ton trait), `impl Display for Disque` aussi (ton type), mais `impl Display for Vec<u8>` est refusé.
+
+### Les traits de la bibliothèque standard
+Beaucoup de comportements de base sont des traits. Certains s'obtiennent automatiquement avec `#[derive]` :
+
+| Trait | Ce qu'il permet | derive possible |
+|---|---|---|
+| `Debug` | afficher avec `{:?}` | oui |
+| `Clone` | dupliquer avec `.clone()` | oui |
+| `Copy` | copie implicite au lieu d'un déplacement | oui, si tous les champs sont `Copy` |
+| `PartialEq` | comparer avec `==` et `!=` | oui |
+| `PartialOrd`, `Ord` | comparer avec `<`, `>`, trier | oui |
+| `Hash` | servir de clé dans une `HashMap` (avec `Eq`) | oui |
+| `Default` | valeur par défaut avec `Default::default()` | oui |
+| `Display` | afficher avec `{}` | **non**, à écrire soi-même |
+
+`Display` ne se dérive pas, car Rust ne peut pas deviner comment ton type doit être présenté à un humain :
+
+```rust
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Ipv4([u8; 4]);
+
+impl fmt::Display for Ipv4 {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let [a, b, c, d] = self.0;
+        write!(f, "{a}.{b}.{c}.{d}")
+    }
+}
+
+fn main() {
+    let passerelle = Ipv4([192, 168, 1, 254]);
+    println!("{passerelle}");     // 192.168.1.254
+    println!("{passerelle:?}");   // Ipv4([192, 168, 1, 254])
+    let texte: String = passerelle.to_string();
+    println!("{}", texte.len());  // 13
+}
+```
+
+Implémenter `Display` donne aussi `to_string()` gratuitement. Une struct qui contient une `String` ne peut pas dériver `Copy` : une `String` possède de la mémoire sur le tas, une copie bit à bit créerait deux propriétaires.
+
+### Fonctions génériques et contraintes de trait
+Une fonction générique accepte plusieurs types. On écrit le paramètre de type entre chevrons, et on dit ce qu'on attend de lui avec une **contrainte de trait** (trait bound) :
+
+```rust
+fn plus_grand<T: PartialOrd + Copy>(liste: &[T]) -> Option<T> {
+    let mut max = *liste.first()?;
+    for &x in liste {
+        if x > max {
+            max = x;
+        }
+    }
+    Some(max)
+}
+
+fn main() {
+    println!("{:?}", plus_grand(&[22, 443, 80]));      // Some(443)
+    println!("{:?}", plus_grand(&[0.5, 2.25, 1.0]));   // Some(2.25)
+    println!("{:?}", plus_grand::<u8>(&[]));           // None
+}
+```
+
+Sans `PartialOrd`, la comparaison `x > max` est refusée : le compilateur ne sait pas si `T` sait se comparer (erreur E0369). Sans `Copy`, on ne pourrait pas sortir `x` de la tranche par simple copie.
+
+Trois écritures équivalentes pour une fonction qui accepte n'importe quelle sonde :
+
+```rust
+fn afficher<T: Sonde>(s: &T) { println!("{}", s.rapport()); }
+fn afficher2(s: &impl Sonde) { println!("{}", s.rapport()); }
+fn afficher3<T>(s: &T) where T: Sonde { println!("{}", s.rapport()); }
+```
+
+La clause `where` sert surtout quand les contraintes deviennent longues.
+
+### Mélanger plusieurs types : dyn Trait
+Un `Vec<T>` ne contient qu'un seul type. Pour mettre des disques et des services dans la même liste, on stocke des **objets trait** dans des boîtes :
+
+```rust
+fn main() {
+    let sondes: Vec<Box<dyn Sonde>> = vec![
+        Box::new(Disque { point: "/".to_string(), utilise_pct: 72 }),
+        Box::new(Disque { point: "/var".to_string(), utilise_pct: 95 }),
+        Box::new(Service { nom: "ssh".to_string(), actif: true }),
+    ];
+    for s in &sondes {
+        println!("{}", s.rapport());
+    }
+}
+```
+
+Sortie :
+
+```text
+[OK] disque /
+[ECHEC] disque /var
+[OK] service ssh
+```
+
+Différence entre les deux mécanismes :
+- générique (`T: Sonde`) : le compilateur fabrique une version de la fonction par type utilisé (monomorphisation). Appel direct, rapide, mais un seul type à la fois ;
+- objet trait (`dyn Sonde`) : la méthode est cherchée à l'exécution dans une table de méthodes (vtable). Léger coût, mais plusieurs types dans la même collection.
+
+### À toi de jouer
+Le lycée veut vérifier des mots de passe avec des règles configurables.
+
+1. Déclare un trait `Regle` avec `fn valide(&self, mdp: &str) -> bool` et `fn message(&self) -> String`.
+2. Implémente-le pour `struct LongueurMin(usize)` (au moins N caractères, pas N octets) et `struct ContientChiffre`.
+3. Écris `fn verifier(mdp: &str, regles: &[Box<dyn Regle>]) -> Vec<String>` qui renvoie le message de chaque règle non respectée.
+4. Teste avec `soleil`, `correct-cheval-pile-agrafe` et `Lycee2026!Ciel` et une longueur minimale de 12.
+
+### Correction
+Code complet :
+
+```rust
+trait Regle {
+    fn valide(&self, mdp: &str) -> bool;
+    fn message(&self) -> String;
+}
+
+struct LongueurMin(usize);
+struct ContientChiffre;
+
+impl Regle for LongueurMin {
+    fn valide(&self, mdp: &str) -> bool {
+        mdp.chars().count() >= self.0
+    }
+    fn message(&self) -> String {
+        format!("au moins {} caractères", self.0)
+    }
+}
+
+impl Regle for ContientChiffre {
+    fn valide(&self, mdp: &str) -> bool {
+        mdp.chars().any(|c| c.is_ascii_digit())
+    }
+    fn message(&self) -> String {
+        "au moins un chiffre".to_string()
+    }
+}
+
+fn verifier(mdp: &str, regles: &[Box<dyn Regle>]) -> Vec<String> {
+    regles
+        .iter()
+        .filter(|r| !r.valide(mdp))
+        .map(|r| r.message())
+        .collect()
+}
+
+fn main() {
+    let regles: Vec<Box<dyn Regle>> = vec![Box::new(LongueurMin(12)), Box::new(ContientChiffre)];
+    for mdp in ["soleil", "correct-cheval-pile-agrafe", "Lycee2026!Ciel"] {
+        let manques = verifier(mdp, &regles);
+        if manques.is_empty() {
+            println!("{mdp} : conforme");
+        } else {
+            println!("{mdp} : manque {}", manques.join(", "));
+        }
+    }
+}
+```
+
+Sortie attendue :
+
+```text
+soleil : manque au moins 12 caractères, au moins un chiffre
+correct-cheval-pile-agrafe : manque au moins un chiffre
+Lycee2026!Ciel : conforme
+```
+
+Points de contrôle : `chars().count()` compte les caractères (avec `len()`, un mot de passe accentué serait compté trop long) ; `&regles` (un `&Vec<Box<dyn Regle>>`) se convertit tout seul en tranche `&[Box<dyn Regle>]`. Ajouter une règle (`ContientMajuscule`, liste de mots interdits) ne demande que d'écrire un nouveau type et son `impl`, sans toucher à `verifier`. Remarque : la longueur compte davantage que la présence d'un chiffre ; c'est ce que rappellent les recommandations de l'ANSSI sur les mots de passe.
+"""
+
+    codeblock "rust" {
+      title: "Implémenter Display pour afficher un type à sa façon"
+      code: """
+use std::fmt;
+
+struct Machine {
+    nom: String,
+    ip: [u8; 4],
+}
+
+impl fmt::Display for Machine {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let [a, b, c, d] = self.ip;
+        write!(f, "{} ({a}.{b}.{c}.{d})", self.nom)
+    }
+}
+
+fn main() {
+    let m = Machine { nom: "srv-fichiers".to_string(), ip: [10, 0, 0, 5] };
+    println!("{m}");                    // srv-fichiers (10.0.0.5)
+    let ligne = m.to_string();          // fourni par Display
+    println!("{} caractères", ligne.len());
+}
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Qu'est-ce qu'un trait en Rust ?" {
+        - "un type de variable qui ne peut pas changer"
+        + "un ensemble de méthodes qu'un type s'engage à fournir"
+        - "un module qui regroupe plusieurs fichiers"
+        - "une macro qui génère du code de test"
+        explanation: "Un trait décrit un comportement commun, comme une interface en Java ou en C#. Un type le fournit avec un bloc impl NomDuTrait for NomDuType, et doit y définir toutes les méthodes sans corps par défaut."
+      }
+      question "Dans un trait, une méthode a déjà un corps. Que doit faire un type qui implémente ce trait ?" {
+        + "rien d'obligatoire : il reçoit cette méthode par défaut et peut la redéfinir"
+        - "il doit obligatoirement la réécrire"
+        - "il ne peut pas l'appeler"
+        - "il doit la déclarer pub"
+        explanation: "Une méthode avec un corps dans le trait est une implémentation par défaut. Le type peut la garder telle quelle ou la remplacer dans son bloc impl. Seules les méthodes sans corps sont obligatoires."
+      }
+      question "Pourquoi #[derive(Display)] ne fonctionne-t-il pas ?" {
+        - "parce que Display est réservé aux types numériques"
+        + "parce que Rust ne peut pas deviner comment présenter le type à un humain : il faut écrire impl Display"
+        - "parce qu'il faut écrire #[derive(Show)]"
+        - "parce que Display est automatique pour toutes les structures"
+        explanation: "Debug peut être dérivé car son format est mécanique (nom du type et champs). Display est l'affichage destiné à l'utilisateur : on écrit soi-même fmt avec write!. On obtient ensuite to_string() gratuitement."
+      }
+      question "Pourquoi cette fonction est-elle refusée ? fn max<T>(a: T, b: T) -> T { if a > b { a } else { b } }" {
+        - "parce qu'une fonction générique ne peut pas renvoyer T"
+        + "parce que rien n'indique que T sait se comparer : il manque la contrainte T: PartialOrd"
+        - "parce que if n'est pas une expression"
+        - "parce que les paramètres génériques doivent s'appeler U"
+        explanation: "Le compilateur vérifie le corps d'une fonction générique pour tous les T possibles. L'opérateur > exige PartialOrd (erreur E0369). Avec fn max<T: PartialOrd>, la fonction compile."
+      }
+      question "À quoi sert un Vec<Box<dyn Sonde>> ?" {
+        - "à stocker des sondes sur la pile plutôt que sur le tas"
+        - "à rendre les sondes copiables"
+        + "à mettre dans une même liste des valeurs de types différents qui implémentent tous Sonde"
+        - "à interdire l'appel des méthodes du trait"
+        explanation: "Un Vec ne contient qu'un seul type. Box<dyn Sonde> est un pointeur vers n'importe quelle valeur qui implémente Sonde, avec une table de méthodes. On peut alors parcourir disques et services dans la même boucle."
+      }
+      question "Quelle différence entre une fonction générique <T: Sonde> et un paramètre &dyn Sonde ?" {
+        - "aucune, le code machine produit est identique"
+        + "le générique est spécialisé à la compilation pour chaque type, dyn choisit la méthode à l'exécution par une table"
+        - "dyn est vérifié à la compilation, le générique à l'exécution"
+        - "le générique ne fonctionne qu'avec les types de la bibliothèque standard"
+        explanation: "Avec un générique, le compilateur génère une copie de la fonction par type utilisé (monomorphisation) : appel direct. Avec dyn, l'appel passe par une vtable, ce qui permet de mélanger les types au prix d'une indirection."
+      }
+      question "Pourquoi impl std::fmt::Display for Vec<u8> est-il refusé dans ton programme ?" {
+        - "parce que Vec<u8> n'a pas de méthode fmt"
+        + "parce que ni le trait Display ni le type Vec ne sont définis dans ton paquet"
+        - "parce qu'on ne peut implémenter Display que pour des structures"
+        - "parce que u8 n'est pas affichable"
+        explanation: "C'est la règle de cohérence, dite de l'orphelin : il faut que le trait ou le type soit local. Sinon deux bibliothèques pourraient fournir deux implémentations contradictoires. La solution classique est d'envelopper le Vec dans ta propre struct."
+      }
+      question "fn afficher(s: &impl Sonde) est équivalent à quelle écriture ?" {
+        + "fn afficher<T: Sonde>(s: &T)"
+        - "fn afficher(s: &dyn Sonde)"
+        - "fn afficher(s: Box<Sonde>)"
+        - "fn afficher<T>(s: T) where T: Copy"
+        explanation: "impl Trait en position de paramètre est un raccourci pour un paramètre générique avec contrainte. C'est donc de la monomorphisation, pas un objet trait comme &dyn Sonde."
+      }
+      question "Une struct contient un champ nom: String. Que se passe-t-il avec #[derive(Clone, Copy)] ?" {
+        - "la struct devient copiable sans problème"
+        - "seul le champ nom est copié"
+        + "erreur de compilation : String n'implémente pas Copy, donc la struct ne peut pas être Copy"
+        - "la String est automatiquement convertie en &str"
+        explanation: "Copy n'est possible que si tous les champs sont Copy. Une String possède une zone du tas : la copier bit à bit donnerait deux propriétaires pour la même mémoire. On garde Clone et on appelle .clone() explicitement."
+      }
+      question "Quelle est la signature de la méthode à écrire pour implémenter Display ?" {
+        - "fn display(&self) -> String"
+        - "fn to_string(&self) -> &str"
+        + "fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result"
+        - "fn print(self)"
+        explanation: "Display, comme Debug, demande une méthode fmt qui écrit dans le Formatter, en général avec write!, et renvoie fmt::Result. to_string() est ensuite fourni automatiquement par la bibliothèque standard."
+      }
+      question "Que permet le trait Hash, avec Eq, sur ton type ?" {
+        - "le chiffrer avec SHA-256"
+        + "l'utiliser comme clé dans une HashMap ou un HashSet"
+        - "le trier avec sort()"
+        - "l'afficher en hexadécimal"
+        explanation: "Une HashMap calcule un hachage de chaque clé pour la ranger, et compare les clés avec Eq. #[derive(Hash, PartialEq, Eq)] suffit le plus souvent. Pour trier, il faut Ord. Hash n'a rien d'un hachage cryptographique."
+      }
+      question "À quoi sert une clause where dans fn f<T>(x: T) where T: Sonde + Clone ?" {
+        - "à donner une valeur par défaut à T"
+        - "à rendre la fonction asynchrone"
+        + "à écrire les contraintes de trait après la signature, pour la rendre lisible"
+        - "à limiter T aux types de la bibliothèque standard"
+        explanation: "where T: Sonde + Clone a le même sens que <T: Sonde + Clone>. On le préfère quand il y a plusieurs paramètres génériques ou plusieurs contraintes, pour garder une signature lisible."
+      }
+    }
+  }
+
+  module "fichiers-arguments-tests" {
+    title: "Chapitre 9 : arguments, fichiers et tests"
+    duration: "40min"
+    content: """
+### Lire les arguments de la ligne de commande
+Un outil en ligne de commande reçoit ses paramètres avec `std::env::args()`, qui renvoie un itérateur de `String` :
+
+```rust
+use std::env;
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    println!("{args:?}");
+}
+```
+
+```bash
+cargo run -- auth.log 5
+```
+
+Sortie : `["target/debug/outil", "auth.log", "5"]`. Le premier élément est en général le chemin du programme (la documentation précise qu'il ne faut pas s'y fier pour la sécurité) ; tes vrais arguments commencent à l'indice 1. Le `--` sépare les options de cargo de celles de ton programme. `env::args()` panique si un argument n'est pas de l'Unicode valide ; `env::args_os()` existe pour ce cas rare. Pour des options complexes (`--aide`, `-n 5`), les projets réels utilisent la bibliothèque `clap` ; ici, la bibliothèque standard suffit.
+
+### Lire un fichier
+Pour un fichier de taille raisonnable, une seule fonction suffit :
+
+```rust
+use std::fs;
+
+let texte: String = fs::read_to_string("auth.log")?;
+```
+
+`read_to_string` renvoie un `io::Result<String>` : il échoue si le fichier n'existe pas, si tu n'as pas le droit de le lire, ou s'il ne contient pas de l'UTF-8 valide. Sous Linux, les messages ressemblent à :
+- `No such file or directory (os error 2)` : chemin faux ;
+- `Permission denied (os error 13)` : droits insuffisants. Sur Debian, `/var/log/auth.log` appartient à `root` et au groupe `adm`.
+
+Pour un très gros journal, ne charge pas tout en mémoire : lis ligne par ligne avec un tampon.
+
+```rust
+use std::fs::File;
+use std::io::{self, BufRead, BufReader};
+
+fn compter_lignes(chemin: &str) -> io::Result<usize> {
+    let lecteur = BufReader::new(File::open(chemin)?);
+    let mut n = 0;
+    for ligne in lecteur.lines() {
+        let _ligne = ligne?;   // chaque ligne est un io::Result<String>
+        n += 1;
+    }
+    Ok(n)
+}
+```
+
+### Messages d'erreur et code de sortie
+Un bon outil écrit ses résultats sur la sortie standard et ses erreurs sur la sortie d'erreur, puis renvoie un code de sortie différent de 0 en cas d'échec. Ainsi `outil fichier > resultat.txt` ne mélange pas les erreurs au résultat, et un script peut tester `$?`.
+
+```rust
+use std::process;
+
+fn main() {
+    if let Err(e) = lancer() {
+        eprintln!("erreur : {e}");   // sortie d'erreur (stderr)
+        process::exit(1);
+    }
+}
+
+fn lancer() -> Result<(), Box<dyn std::error::Error>> {
+    let texte = std::fs::read_to_string("auth.log")?;
+    println!("{} lignes", texte.lines().count());
+    Ok(())
+}
+```
+
+`process::exit` arrête le programme tout de suite, sans exécuter les destructeurs des variables encore vivantes : appelle-le seulement dans `main`, une fois le travail terminé.
+
+### Séparer la logique : lib.rs et main.rs
+Un paquet cargo peut contenir à la fois une bibliothèque (`src/lib.rs`) et un exécutable (`src/main.rs`). On met la logique testable dans `lib.rs` (fonctions marquées `pub`) et on garde dans `main.rs` seulement la lecture des arguments, des fichiers et l'affichage. Dans `main.rs`, la bibliothèque s'appelle par le nom du paquet, avec les tirets remplacés par des tirets bas : le paquet `log-stat` s'importe avec `use log_stat::compter;`.
+
+### Écrire des tests unitaires
+Les tests vivent dans le même fichier que le code, dans un module compilé seulement pour les tests :
+
+```rust
+pub fn est_port_valide(texte: &str) -> bool {
+    matches!(texte.parse::<u16>(), Ok(p) if p > 0)
+}
+
+pub fn pourcentage(part: u32, total: u32) -> u32 {
+    if total == 0 {
+        panic!("division par zéro : total vaut 0");
+    }
+    part * 100 / total
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn port_ordinaire() {
+        assert!(est_port_valide("22"));
+    }
+
+    #[test]
+    fn ports_refuses() {
+        assert!(!est_port_valide("0"));
+        assert!(!est_port_valide("70000"));
+        assert!(!est_port_valide("ssh"));
+    }
+
+    #[test]
+    fn calcul() {
+        assert_eq!(pourcentage(1, 4), 25);
+    }
+
+    #[test]
+    #[should_panic(expected = "division par zéro")]
+    fn total_nul() {
+        pourcentage(1, 0);
+    }
+}
+```
+
+- `#[cfg(test)]` : le module n'est compilé que par `cargo test`, il n'alourdit pas le binaire final ;
+- `use super::*;` : importe les fonctions du module parent, même privées ;
+- `assert!(condition)` : échoue si la condition est fausse ;
+- `assert_eq!(gauche, droite)` : en cas d'échec, affiche les deux valeurs. Les types doivent implémenter `PartialEq` et `Debug` ;
+- `#[should_panic(expected = "...")]` : le test réussit seulement si la fonction panique avec un message contenant ce texte.
+
+```text
+$ cargo test
+running 4 tests
+test tests::calcul ... ok
+test tests::port_ordinaire ... ok
+test tests::ports_refuses ... ok
+test tests::total_nul - should panic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+Les tests tournent en parallèle, l'ordre des lignes peut changer. Commandes utiles :
+
+| Commande | Effet |
+|---|---|
+| `cargo test port` | lance seulement les tests dont le nom contient `port` |
+| `cargo test -- --show-output` | affiche aussi les `println!` des tests réussis (capturés par défaut) |
+| `cargo test -- --test-threads=1` | lance les tests un par un |
+| `cargo test -- --ignored` | lance les tests marqués `#[ignore]` (longs ou dépendant du réseau) |
+
+Les **tests d'intégration** se placent dans un dossier `tests/` à la racine du paquet. Chaque fichier y est compilé comme un programme séparé qui n'a accès qu'à l'interface publique de `lib.rs` : il teste ton outil comme le ferait un utilisateur de ta bibliothèque.
+
+### À toi de jouer
+Écris un outil `compte` qui affiche le nombre de lignes d'un fichier contenant un mot : `cargo run -- auth.log Failed`.
+
+1. Dans `src/lib.rs`, écris `pub struct Config { pub chemin: String, pub mot: String }` et `pub fn lire_config(args: &[String]) -> Result<Config, String>` qui renvoie une erreur d'usage s'il n'y a pas exactement deux arguments.
+2. Toujours dans `lib.rs`, écris `pub fn compter(texte: &str, mot: &str) -> usize`.
+3. Ajoute trois tests : configuration correcte, argument manquant, comptage sur un petit texte.
+4. Dans `src/main.rs`, relie le tout : erreur d'usage avec le code de sortie 2, fichier illisible avec le code 1.
+
+### Correction
+`src/lib.rs` :
+
+```rust
+pub struct Config {
+    pub chemin: String,
+    pub mot: String,
+}
+
+pub fn lire_config(args: &[String]) -> Result<Config, String> {
+    if args.len() != 3 {
+        return Err("usage : compte <fichier> <mot>".to_string());
+    }
+    Ok(Config {
+        chemin: args[1].clone(),
+        mot: args[2].clone(),
+    })
+}
+
+pub fn compter(texte: &str, mot: &str) -> usize {
+    texte.lines().filter(|l| l.contains(mot)).count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn config_correcte() {
+        let c = lire_config(&args(&["compte", "auth.log", "Failed"])).unwrap();
+        assert_eq!(c.chemin, "auth.log");
+        assert_eq!(c.mot, "Failed");
+    }
+
+    #[test]
+    fn argument_manquant() {
+        assert!(lire_config(&args(&["compte", "auth.log"])).is_err());
+    }
+
+    #[test]
+    fn compte_les_lignes() {
+        let texte = "Failed password\nAccepted publickey\nFailed password";
+        assert_eq!(compter(texte, "Failed"), 2);
+        assert_eq!(compter(texte, "root"), 0);
+    }
+}
+```
+
+`src/main.rs` :
+
+```rust
+use std::{env, fs, process};
+use compte::{compter, lire_config};
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    let config = lire_config(&args).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        process::exit(2);
+    });
+    let texte = fs::read_to_string(&config.chemin).unwrap_or_else(|e| {
+        eprintln!("impossible de lire {} : {e}", config.chemin);
+        process::exit(1);
+    });
+    println!("{}", compter(&texte, &config.mot));
+}
+```
+
+Vérifications : `cargo test` affiche `3 passed`. `cargo run` sans argument affiche l'usage et `echo $?` donne 2. `cargo run -- absent.txt Failed` affiche `impossible de lire absent.txt : No such file or directory (os error 2)` et `echo $?` donne 1. La fonction `compter` se teste sans aucun fichier : c'est tout l'intérêt de séparer la logique de l'entrée-sortie.
+"""
+
+    codeblock "bash" {
+      title: "Créer le projet et lancer les tests"
+      code: """
+cargo new compte && cd compte
+touch src/lib.rs
+cargo test
+cargo test config
+cargo run -- /etc/passwd bash
+cargo run; echo "code de sortie : $?"
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Tu lances cargo run -- notes.txt 3. Que contient args[0] après let args: Vec<String> = env::args().collect(); ?" {
+        - "notes.txt"
+        - "3"
+        + "en général le chemin du programme, par exemple target/debug/outil"
+        - "le mot cargo"
+        explanation: "Par convention, le premier élément est le chemin de l'exécutable. Tes arguments commencent à args[1]. La documentation rappelle que cette première valeur peut être arbitraire et ne doit pas servir à une décision de sécurité."
+      }
+      question "Pourquoi écrit-on cargo run -- auth.log au lieu de cargo run auth.log ?" {
+        - "pour compiler en mode release"
+        + "pour que auth.log soit transmis au programme et non interprété par cargo"
+        - "pour lire le fichier en binaire"
+        - "les deux écritures sont toujours strictement identiques"
+        explanation: "Tout ce qui suit -- est passé tel quel au programme. Sans ce séparateur, un argument qui ressemble à une option (par exemple --release ou -q) serait pris par cargo lui-même."
+      }
+      question "Quel est le type de retour de std::fs::read_to_string ?" {
+        - "String"
+        - "Option<String>"
+        + "io::Result<String>"
+        - "Vec<u8>"
+        explanation: "La lecture peut échouer (fichier absent, droits, contenu non UTF-8) : la fonction renvoie un Result. On le traite avec ?, match ou unwrap_or_else. Pour des octets bruts, il existe fs::read, qui renvoie io::Result<Vec<u8>>."
+      }
+      question "Ton outil affiche Permission denied (os error 13) en lisant /var/log/auth.log sur Debian. Quelle est la cause la plus probable ?" {
+        - "le fichier n'existe pas"
+        + "ton utilisateur n'a pas le droit de lire ce fichier, réservé à root et au groupe adm"
+        - "le fichier n'est pas en UTF-8"
+        - "Rust ne peut pas lire les fichiers de /var"
+        explanation: "L'erreur 13 (EACCES) signale un problème de droits. L'erreur 2 (ENOENT) signalerait un chemin faux. On peut lancer l'outil avec sudo, ou ajouter l'utilisateur au groupe adm si c'est justifié."
+      }
+      question "Quelle est la différence entre println! et eprintln! ?" {
+        - "eprintln! écrit en rouge"
+        + "println! écrit sur la sortie standard, eprintln! sur la sortie d'erreur"
+        - "eprintln! arrête le programme"
+        - "eprintln! n'existe qu'en mode debug"
+        explanation: "Séparer les flux permet de rediriger le résultat dans un fichier avec > sans y mélanger les messages d'erreur, qui restent affichés dans le terminal. eprintln! n'arrête rien : c'est le rôle de process::exit ou d'un return."
+      }
+      question "Que signifie #[cfg(test)] devant mod tests ?" {
+        - "le module est exécuté à chaque lancement du programme"
+        + "le module n'est compilé que lorsqu'on lance les tests"
+        - "le module est ignoré par cargo test"
+        - "le module est chiffré dans le binaire"
+        explanation: "cfg(test) est une compilation conditionnelle : le code de test n'existe que dans le binaire construit par cargo test. Le programme final ne contient ni les tests ni leurs dépendances."
+      }
+      question "Pourquoi écrit-on use super::*; au début du module tests ?" {
+        - "pour importer toute la bibliothèque standard"
+        + "pour accéder aux fonctions du module parent, y compris les fonctions privées"
+        - "pour lancer les tests en parallèle"
+        - "pour rendre les tests publics"
+        explanation: "Le module tests est un module enfant. super désigne le module parent, et l'étoile importe tout ce qu'il contient. Un module enfant voit les éléments privés de ses parents, ce qui permet de tester des fonctions non pub."
+      }
+      question "Que doivent implémenter les valeurs comparées par assert_eq! ?" {
+        - "Clone et Copy"
+        + "PartialEq et Debug"
+        - "Display et Hash"
+        - "Default et Ord"
+        explanation: "assert_eq! compare avec == (PartialEq) et, en cas d'échec, affiche les deux valeurs en format Debug. Pour tes propres types, #[derive(Debug, PartialEq)] suffit."
+      }
+      question "Un test est marqué #[should_panic(expected = \"vide\")]. Quand réussit-il ?" {
+        - "quand la fonction testée se termine sans erreur"
+        - "quand la fonction renvoie Err(\"vide\")"
+        + "quand la fonction panique avec un message qui contient vide"
+        - "quand la fonction panique, quel que soit le message"
+        explanation: "should_panic inverse la logique : l'absence de panique fait échouer le test. Le paramètre expected vérifie en plus que le message de panique contient le texte donné, pour ne pas confondre avec une autre panique."
+      }
+      question "Que fait la commande cargo test port ?" {
+        - "elle teste le port réseau 80"
+        + "elle lance seulement les tests dont le nom contient port"
+        - "elle lance les tests du fichier port.rs uniquement"
+        - "elle ignore les tests dont le nom contient port"
+        explanation: "L'argument après cargo test est un filtre sur le nom complet des tests, par exemple tests::port_ordinaire. Le résumé indique combien de tests ont été écartés dans filtered out."
+      }
+      question "Où se placent les tests d'intégration d'un paquet cargo, et à quoi ont-ils accès ?" {
+        - "dans src/tests.rs, avec accès aux fonctions privées"
+        + "dans le dossier tests/ à la racine, avec accès seulement à l'interface publique de la bibliothèque"
+        - "dans target/tests, générés automatiquement"
+        - "dans Cargo.toml, section [tests]"
+        explanation: "Chaque fichier de tests/ est compilé comme un programme séparé qui utilise ta bibliothèque comme le ferait un autre projet. Il faut donc un src/lib.rs avec des éléments pub."
+      }
+      question "Ton paquet s'appelle log-stat. Comment importes-tu sa fonction compter dans src/main.rs ?" {
+        - "use log-stat::compter;"
+        + "use log_stat::compter;"
+        - "use crate::main::compter;"
+        - "use LogStat::compter;"
+        explanation: "Un tiret n'est pas autorisé dans un identifiant Rust : cargo remplace les tirets du nom du paquet par des tirets bas pour le nom de la bibliothèque. log-stat devient donc log_stat dans le code."
+      }
+      question "Pourquoi lire un journal de plusieurs gigaoctets avec BufReader et lines() plutôt qu'avec read_to_string ?" {
+        - "parce que read_to_string ne lit que les 4096 premiers octets"
+        + "parce que read_to_string charge tout le fichier en mémoire, alors que BufReader le lit morceau par morceau"
+        - "parce que BufReader déchiffre le fichier"
+        - "parce que lines() trie les lignes"
+        explanation: "read_to_string est pratique pour un fichier modeste, mais il réserve autant de mémoire que la taille du fichier. BufReader garde un petit tampon et lines() rend chaque ligne au fur et à mesure, sous forme de io::Result<String>."
+      }
+    }
+  }

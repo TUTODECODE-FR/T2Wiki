@@ -38,19 +38,22 @@ En signant, vous certifiez que vous avez le droit de soumettre cette contributio
 
 > **Contributeurs humains uniquement.** Les commits doivent porter **uniquement** le `Signed-off-by:` du contributeur humain. Aucun trailer `Co-authored-by:` pour un outil d'IA (Cursor, Claude, Copilot, etc.) n'est accepté, conformément à la règle en vigueur dans l'écosystème TUTODECODE. L'assistance par IA est tolérée pendant le développement, mais n'est **jamais créditée** dans un commit : le contributeur humain assume l'entière responsabilité du contenu.
 
-## Contenu des fiches
+## Contenu des articles
 
-- Langue : **français** (les termes techniques anglais consacrés sont acceptés).
-- Format : Markdown avec *front matter* YAML — s'inspirer des fiches existantes dans `content/fiches/`.
+- Langues : **français** et **anglais**. Un article existe dans `content/fr/` et `content/en/` sous le même nom de fichier.
+- Logiciels : `content/<langue>/logiciels/<id>.md`, avec une `infobox` dans l'en-tête. Notions : `content/<langue>/notions/<id>.md`.
+- Liens internes : `[[notion]]`, `[[notion|texte]]`, `[[logiciel:id]]`, `[[cours:id]]`. Le générateur échoue sur un lien cassé.
+- Les `keywords` de l'en-tête relient automatiquement un article aux notions et aux cours qui partagent un mot-clé.
+- L'index des cours ne s'écrit pas à la main : il est généré depuis `data/courses/*.tdc` (copie du catalogue T2DECODE, `python3 build.py --sync ../T2DECODE`).
 - Structure recommandée : mise en situation ou définition → notions clés → exemples concrets → pièges courants → pour aller plus loin.
 - Pas de contenu copié-collé depuis des sources protégées ; citez vos sources.
 - Vocabulaire pédagogique : on écrit pour des débutants curieux autant que pour des techniciens.
 
 ## Code
 
-- JavaScript (ESM), Vue 3 Composition API (`<script setup>`), pas de TypeScript pour l'instant.
+- Générateur : Python 3, bibliothèque standard uniquement (`build.py`). Le site produit n'utilise aucune ressource externe.
 - Thème « Noir & Beige » : fond `#000000`, texte/accent `#F5EBDA`. Pas de couleurs vives hors accents validés.
-- `npm run lint` et `npm run build` doivent passer avant toute MR.
+- `python3 build.py` doit passer avant toute demande de fusion.
 
 ## Signaler un problème ou proposer une idée
 

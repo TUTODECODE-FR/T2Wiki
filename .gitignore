@@ -1,31 +1,17 @@
-# Dependencies
-node_modules/
+# Generated site
+site/
 
-# Build output
-dist/
-dist-ssr/
-
-# Logs
-*.log
-npm-debug.log*
+# Python
+__pycache__/
 
 # Editor / OS
 .DS_Store
 .idea/
-.vscode/*
-!.vscode/extensions.json
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-
-# Vite cache
-.vite/
+.vscode/
 
 # Local env
 .env
 .env.local
-.env.*.local
 
-# Sync temp
+# Legacy sync temp
 .tmp-t2decode/

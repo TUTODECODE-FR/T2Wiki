@@ -1,0 +1,2358 @@
+tdc-version: 2
+type: course
+
+course "api-rest" {
+  title: "API REST et HTTP"
+  description: """
+Ce cours t'apprend à lire, appeler et concevoir une API web : le protocole HTTP, le style REST, le format JSON, l'authentification et les règles de sécurité. Il s'adresse aux élèves de bac pro CIEL, BTS SIO (SLAM et SISR), BTS CIEL et BUT informatique, et à toute personne qui doit faire dialoguer deux programmes par le réseau.
+
+À la fin, tu sauras :
+• lire une requête et une réponse HTTP complètes : méthode, URL, en-têtes, corps, code d'état ;
+• appeler n'importe quelle API avec curl et interpréter ce qu'elle renvoie ;
+• expliquer les principes de REST, choisir le bon verbe et prévoir l'effet d'une requête répétée (idempotence) ;
+• écrire et vérifier un document JSON valide ;
+• t'authentifier avec une clé d'API, un jeton Bearer, et décrire les échanges OAuth 2 les plus courants ;
+• parcourir des résultats paginés et traiter proprement les erreurs, y compris la limitation de débit ;
+• concevoir une petite API, la coder avec FastAPI et la décrire en OpenAPI ;
+• écrire un client Python robuste avec requests ;
+• protéger une API : HTTPS, limitation de débit, gestion des secrets, risques du Top 10 API de l'OWASP.
+
+Les exercices utilisent deux services publics de test, faits pour s'entraîner (JSONPlaceholder et httpbin.org), puis une API que tu codes toi-même sur ta machine. Chaque chapitre contient au moins un exercice pratique avec sa correction et une banque de questions tirées au hasard.
+
+Prérequis : utilisation courante du terminal (Linux ou Windows), notions de réseau (adresse IP, port, DNS), bases de Python (variables, dictionnaires, boucles, fonctions).
+"""
+  category: "web"
+  level: "beginner"
+  duration: "7h"
+  icon: "Api"
+  keywords: ["api", "rest", "http", "https", "json", "curl", "methode", "code d'etat", "en-tete", "idempotence", "bearer", "oauth 2", "jwt", "pagination", "openapi", "fastapi", "requests", "python", "429", "owasp", "secret"]
+
+  module "http-bases" {
+    title: "Chapitre 1 : HTTP, requête et réponse"
+    duration: "30min"
+    content: """
+### Ce qu'est une API web
+Une **API** (Application Programming Interface) est un contrat qui permet à un programme d'utiliser les services d'un autre. Une **API web** expose ce contrat sur le réseau : le programme client envoie une requête à une adresse, le serveur répond avec des données, en général au format JSON.
+
+Tu en utilises tous les jours sans le voir : l'application météo de ton téléphone interroge l'API d'un service météo, l'ENT du lycée affiche ton emploi du temps en appelant une API, un script de supervision vérifie l'état d'un serveur en appelant son API. Une page web est faite pour un humain ; une API est faite pour un programme.
+
+Presque toutes les API web reposent sur **HTTP** (HyperText Transfer Protocol), le protocole du web. Le connaître, c'est comprendre 90 % de ce qui se passe quand une API fonctionne ou tombe en panne.
+
+### Le modèle client-serveur
+HTTP fonctionne en **requête / réponse** :
+• le **client** (navigateur, curl, script Python, application mobile) ouvre une connexion vers le serveur et envoie une requête ;
+• le **serveur** traite la requête et renvoie une réponse ;
+• chaque requête est **indépendante** : HTTP est **sans état** (stateless). Le serveur ne se souvient pas de la requête précédente ; si une information doit le suivre (qui tu es, par exemple), le client doit la renvoyer à chaque fois, dans un en-tête ou un cookie.
+
+Les ports par défaut sont **80** pour `http://` et **443** pour `https://` (HTTP protégé par TLS). Aujourd'hui, une API sérieuse n'est servie qu'en HTTPS.
+
+### Anatomie d'une URL
+```text
+https://api.exemple.fr:443/v1/eleves/42?champs=nom,classe#haut
+└─┬──┘  └──────┬─────┘└┬┘└─────┬──────┘└──────┬──────┘└─┬─┘
+schéma        hôte    port   chemin         requête  fragment
+```
+• le **schéma** dit quel protocole utiliser ;
+• l'**hôte** est résolu par le DNS ;
+• le **chemin** (path) désigne la ressource ;
+• la **chaîne de requête** (query string), après `?`, porte des paramètres `nom=valeur` séparés par `&` ;
+• le **fragment**, après `#`, n'est jamais envoyé au serveur : il ne sert qu'au navigateur.
+
+Les caractères spéciaux sont **encodés** en pourcentage : une espace devient `%20`, `é` devient `%C3%A9` (ses deux octets UTF-8).
+
+### Une requête HTTP/1.1, ligne par ligne
+En HTTP/1.1, les messages sont du texte. Voici ce que curl envoie pour lire l'article 1 :
+```http
+GET /posts/1 HTTP/1.1
+Host: jsonplaceholder.typicode.com
+User-Agent: curl/8.5.0
+Accept: */*
+
+```
+• la **ligne de requête** : méthode (`GET`), cible (`/posts/1`), version ;
+• les **en-têtes** (headers) : une ligne `Nom: valeur` chacun ; leur nom ne tient pas compte de la casse (`accept` = `Accept`) ;
+• l'en-tête `Host` est **obligatoire** en HTTP/1.1 : il permet à un même serveur (une même IP) d'héberger plusieurs sites ;
+• une **ligne vide** marque la fin des en-têtes ;
+• puis, éventuellement, le **corps** (body) : vide pour un GET, rempli pour un POST qui envoie des données.
+
+### La réponse
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Content-Length: 292
+Cache-Control: max-age=43200
+
+{
+  "userId": 1,
+  "id": 1,
+  "title": "sunt aut facere ...",
+  "body": "quia et suscipit ..."
+}
+```
+• la **ligne d'état** : version, **code d'état** (`200`) et une phrase indicative (`OK`) ;
+• les en-têtes de réponse : ici le **type du contenu** (`Content-Type`), sa taille, la durée de mise en cache ;
+• une ligne vide, puis le corps.
+
+Le code d'état est la première chose à lire. Le chapitre 2 les détaille.
+
+### Les méthodes HTTP
+La méthode dit ce que le client veut faire de la ressource (RFC 9110, et RFC 5789 pour PATCH) :
+
+| Méthode | Usage | Corps de requête |
+|---|---|---|
+| `GET` | lire une ressource | non |
+| `HEAD` | comme GET, mais seulement les en-têtes | non |
+| `POST` | créer une ressource, ou déclencher un traitement | oui |
+| `PUT` | remplacer entièrement une ressource (ou la créer à une URL choisie) | oui |
+| `PATCH` | modifier une partie d'une ressource | oui |
+| `DELETE` | supprimer une ressource | en général non |
+| `OPTIONS` | demander les méthodes et options possibles | non |
+
+### HTTP/1.1, HTTP/2, HTTP/3
+Le **sens** des messages est le même dans toutes les versions (RFC 9110) : mêmes méthodes, mêmes codes, mêmes en-têtes. Seul le transport change :
+• **HTTP/1.1** (RFC 9112) : messages texte sur TCP ;
+• **HTTP/2** (RFC 9113) : messages binaires, plusieurs requêtes en parallèle sur une seule connexion TCP, en-têtes compressés, noms d'en-têtes en minuscules ;
+• **HTTP/3** (RFC 9114) : HTTP/2 transposé sur QUIC, qui tourne sur UDP.
+
+Si curl affiche `HTTP/2 200` au lieu de `HTTP/1.1 200 OK`, c'est normal : la phrase indicative n'existe plus en HTTP/2, seul le code compte.
+
+### À toi de jouer
+1. Décompose l'URL `https://api.exemple.fr/v2/salles?batiment=B&etage=1#plan` : schéma, hôte, port utilisé, chemin, paramètres. Quelle partie le serveur ne reçoit-il jamais ?
+2. Avec curl (installé d'origine sur Windows 10/11 et sur la plupart des Linux, sinon `sudo apt install curl`), lance :
+   `curl -v https://jsonplaceholder.typicode.com/posts/1`
+   Repère, dans la sortie, les lignes qui commencent par `>` et celles qui commencent par `<`. Que représentent-elles ? Quelle version de HTTP a été négociée ?
+3. Un camarade dit : « le serveur sait que je suis connecté puisque je me suis connecté à la requête précédente ». Qu'est-ce qui est faux dans cette phrase ?
+
+### Correction
+1. Schéma `https` ; hôte `api.exemple.fr` ; port 443 (port par défaut de HTTPS, il n'est pas écrit) ; chemin `/v2/salles` ; deux paramètres, `batiment=B` et `etage=1`. Le fragment `#plan` n'est jamais envoyé au serveur.
+2. Les lignes `>` sont la requête envoyée par curl (`> GET /posts/1 HTTP/2`, `> Host: ...`, `> User-Agent: ...`, `> Accept: */*`). Les lignes `<` sont la réponse reçue (`< HTTP/2 200`, `< content-type: application/json; charset=utf-8`...). Les lignes `*` sont des informations de curl (résolution DNS, connexion, négociation TLS). Avec un curl récent, la version négociée est en général HTTP/2 (visible dans `> GET /posts/1 HTTP/2` et `< HTTP/2 200`).
+3. HTTP est sans état : chaque requête est traitée seule. Si le serveur te reconnaît, c'est parce que ton client renvoie à chaque requête une preuve d'identité (cookie de session, jeton dans l'en-tête `Authorization`). Sans cette preuve, la requête suivante est anonyme.
+"""
+
+    codeblock "bash" {
+      title: "Voir une requête et sa réponse complètes"
+      code: """
+# -v : affiche la requête (>), la réponse (<) et les infos de connexion (*)
+curl -v https://jsonplaceholder.typicode.com/posts/1
+
+# -i : affiche les en-têtes de réponse puis le corps
+curl -i https://jsonplaceholder.typicode.com/posts/1
+
+# -I : envoie une requête HEAD (en-têtes seulement, pas de corps)
+curl -I https://jsonplaceholder.typicode.com/posts/1
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Que signifie « HTTP est sans état » ?" {
+        - "le serveur ne renvoie jamais de code d'état"
+        + "chaque requête est traitée indépendamment, sans mémoire des précédentes"
+        - "les connexions TCP sont fermées après chaque octet"
+        - "le protocole ne transporte que du texte"
+        explanation: "Sans état (stateless) veut dire que le serveur ne garde pas de contexte entre deux requêtes. Pour rester identifié, le client renvoie à chaque fois un cookie ou un jeton. Les codes d'état existent bel et bien, et HTTP/2 transporte des trames binaires."
+      }
+      question "Quelle partie de l’URL https://site.fr/page?x=1#bas n’est jamais envoyée au serveur ?" {
+        - "?x=1"
+        - "/page"
+        + "#bas"
+        - "site.fr"
+        explanation: "Le fragment, après #, est traité uniquement par le navigateur (pour se placer dans la page). La chaîne de requête ?x=1 et le chemin /page sont envoyés ; l'hôte est envoyé dans l'en-tête Host et sert à la résolution DNS."
+      }
+      question "Quel en-tête est obligatoire dans toute requête HTTP/1.1 ?" {
+        - "User-Agent"
+        - "Accept"
+        + "Host"
+        - "Content-Type"
+        explanation: "Host indique le nom du site visé ; il permet à une même adresse IP d'héberger plusieurs sites. User-Agent et Accept sont facultatifs, et Content-Type n'a de sens que si la requête a un corps."
+      }
+      question "Qu’est-ce qui sépare les en-têtes du corps dans un message HTTP/1.1 ?" {
+        - "un point-virgule"
+        + "une ligne vide"
+        - "l'en-tête Content-Length"
+        - "le mot-clé BODY"
+        explanation: "Les en-têtes se terminent par une ligne vide (CRLF seul). Content-Length indique la taille du corps, mais ce n'est pas lui qui marque la séparation."
+      }
+      question "Quelle méthode utilises-tu pour lire une ressource sans la modifier ?" {
+        + "GET"
+        - "POST"
+        - "PUT"
+        - "PATCH"
+        explanation: "GET demande une représentation de la ressource et ne doit rien modifier côté serveur. POST, PUT et PATCH envoient des données pour créer ou modifier."
+      }
+      question "Quelle est la différence entre GET et HEAD ?" {
+        - "HEAD est réservé aux administrateurs"
+        - "HEAD renvoie le corps sans les en-têtes"
+        + "HEAD renvoie les mêmes en-têtes que GET, sans le corps"
+        - "HEAD modifie la date de la ressource"
+        explanation: "HEAD sert à obtenir les métadonnées (taille, type, date de modification) sans télécharger le contenu. curl -I envoie une requête HEAD."
+      }
+      question "Quel est le port TCP par défaut d’une URL en https:// ?" {
+        - "80"
+        - "8080"
+        + "443"
+        - "8443"
+        explanation: "HTTPS utilise le port 443 par défaut, HTTP le port 80. 8080 et 8443 sont des ports alternatifs courants, utilisés seulement s'ils figurent dans l'URL."
+      }
+      question "Dans la sortie de curl -v, que représentent les lignes qui commencent par > ?" {
+        + "la requête envoyée par curl"
+        - "la réponse du serveur"
+        - "les erreurs de connexion"
+        - "les redirections suivies"
+        explanation: "> marque ce que curl envoie (ligne de requête et en-têtes), < ce qu'il reçoit, et * les informations de curl lui-même (DNS, TCP, TLS)."
+      }
+      question "curl affiche « HTTP/2 200 » sans le mot OK. Que faut-il en conclure ?" {
+        - "la réponse est incomplète"
+        - "le serveur est mal configuré"
+        + "rien d'anormal : HTTP/2 ne transmet pas la phrase indicative"
+        - "la requête a été refusée"
+        explanation: "En HTTP/2 et HTTP/3, seul le code numérique est transmis. La phrase OK de HTTP/1.1 n'a jamais eu de valeur pour les programmes : c'est le code 200 qui compte."
+      }
+      question "Comment est encodé le caractère espace dans une URL ?" {
+        - "%2B"
+        + "%20"
+        - "&nbsp;"
+        - "_"
+        explanation: "Le pourcentage-encodage remplace chaque octet spécial par % suivi de sa valeur hexadécimale : l'espace (0x20) devient %20. Dans les formulaires HTML, il peut aussi apparaître sous la forme +."
+      }
+      question "Sur quel protocole de transport repose HTTP/3 ?" {
+        - "TCP"
+        + "QUIC, qui fonctionne sur UDP"
+        - "SCTP"
+        - "ICMP"
+        explanation: "HTTP/3 (RFC 9114) utilise QUIC, un protocole chiffré qui fonctionne au-dessus d'UDP. HTTP/1.1 et HTTP/2 utilisent TCP."
+      }
+      question "Quel élément change entre HTTP/1.1 et HTTP/2 ?" {
+        - "la liste des méthodes"
+        - "le sens des codes d'état"
+        + "la façon dont les messages sont découpés et transportés"
+        - "le nom des en-têtes standards"
+        explanation: "La sémantique (méthodes, codes, en-têtes) est commune à toutes les versions et définie par la RFC 9110. HTTP/2 change le transport : trames binaires, multiplexage, compression des en-têtes."
+      }
+    }
+  }
+
+  module "http-codes-entetes" {
+    title: "Chapitre 2 : codes d'état et en-têtes utiles"
+    duration: "30min"
+    content: """
+### Les cinq familles de codes
+Le premier chiffre du code d'état donne sa famille (RFC 9110, section 15) :
+
+| Famille | Sens | Qui doit agir |
+|---|---|---|
+| `1xx` | information, la suite arrive | personne, rare dans une API |
+| `2xx` | succès | rien à faire |
+| `3xx` | redirection | le client doit aller ailleurs |
+| `4xx` | erreur du client | corriger la requête |
+| `5xx` | erreur du serveur | côté serveur ; le client peut réessayer plus tard |
+
+Retiens surtout cette distinction : une **4xx** veut dire « ta requête est mauvaise, inutile de la renvoyer telle quelle » ; une **5xx** veut dire « la requête était peut-être bonne, le serveur a eu un problème ».
+
+### Les codes à connaître par cœur
+| Code | Nom | Quand le rencontrer |
+|---|---|---|
+| `200` | OK | lecture ou modification réussie, avec un corps |
+| `201` | Created | ressource créée ; l'en-tête `Location` donne son URL |
+| `202` | Accepted | demande acceptée, traitement plus tard (tâche longue) |
+| `204` | No Content | succès sans corps (souvent après un DELETE) |
+| `301` / `308` | Moved Permanently / Permanent Redirect | l'adresse a changé définitivement |
+| `302` / `307` | Found / Temporary Redirect | redirection temporaire |
+| `304` | Not Modified | ta copie en cache est toujours bonne |
+| `400` | Bad Request | requête mal formée (JSON invalide, paramètre absurde) |
+| `401` | Unauthorized | pas authentifié, ou preuve invalide |
+| `403` | Forbidden | authentifié, mais pas autorisé |
+| `404` | Not Found | ressource inexistante |
+| `405` | Method Not Allowed | méthode refusée sur cette URL ; l'en-tête `Allow` liste les méthodes possibles |
+| `409` | Conflict | conflit avec l'état actuel (doublon, version dépassée) |
+| `415` | Unsupported Media Type | le serveur ne comprend pas le format envoyé (`Content-Type`) |
+| `422` | Unprocessable Content | JSON correct, mais données invalides (champ manquant, valeur hors limites) |
+| `429` | Too Many Requests | trop de requêtes, ralentis (RFC 6585) |
+| `500` | Internal Server Error | bogue côté serveur |
+| `502` | Bad Gateway | le relais (proxy) a reçu une mauvaise réponse du serveur derrière lui |
+| `503` | Service Unavailable | serveur surchargé ou en maintenance |
+| `504` | Gateway Timeout | le relais n'a pas eu de réponse à temps |
+
+Le piège classique : **401 et 403**. Malgré son nom, `401` parle d'**authentification** (« je ne sais pas qui tu es ») et s'accompagne d'un en-tête `WWW-Authenticate` qui indique comment s'identifier. `403` parle d'**autorisation** (« je sais qui tu es, mais tu n'as pas le droit »). Se reconnecter n'aide pas pour un 403.
+
+Autre piège : la différence entre **301/302** et **308/307**. Avec 301 et 302, beaucoup de clients transforment un POST en GET en suivant la redirection ; 307 et 308 obligent à garder la même méthode et le même corps.
+
+### Les en-têtes qui comptent dans une API
+**Négociation du format**
+• `Content-Type` : le format du corps **envoyé** (`application/json`, `application/x-www-form-urlencoded`, `multipart/form-data`). Il est présent dans la requête si elle a un corps, et dans la réponse.
+• `Accept` : le ou les formats que le client **accepte** en réponse (`Accept: application/json`). Si le serveur ne peut pas les produire, il peut répondre `406 Not Acceptable`.
+
+**Identité et sécurité**
+• `Authorization` : la preuve d'identité (`Bearer ...`, `Basic ...`), voir chapitre 5.
+• `User-Agent` : le nom du logiciel client. Certaines API publiques demandent un User-Agent explicite qui permet de te contacter.
+
+**Création et redirection**
+• `Location` : l'URL de la ressource créée (avec 201) ou la cible d'une redirection (avec 3xx).
+
+**Cache et versions**
+• `Cache-Control` : combien de temps la réponse peut être gardée (`max-age=3600`), ou interdiction (`no-store`).
+• `ETag` : une étiquette qui change quand la ressource change (`ETag: "a3f9"`). Le client la renvoie dans `If-None-Match` ; si rien n'a changé, le serveur répond `304` sans corps : on économise de la bande passante.
+• `If-Match` : le client dit « ne modifie que si la version est toujours `"a3f9"` ». Si quelqu'un a modifié entre-temps, le serveur répond `412 Precondition Failed`. C'est la protection contre les **mises à jour perdues** quand deux personnes éditent la même fiche.
+
+**Limitation de débit**
+• `Retry-After` : le nombre de secondes à attendre (ou une date), souvent avec `429` ou `503`.
+
+### Lire un code depuis un script
+L'option `-w` de curl affiche des informations après le transfert, `-o /dev/null` jette le corps et `-s` coupe la barre de progression :
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://jsonplaceholder.typicode.com/posts/1
+# 200
+curl -s -o /dev/null -w '%{http_code}\n' https://jsonplaceholder.typicode.com/posts/999
+# 404
+```
+Sous Windows PowerShell, `curl` peut être un alias de `Invoke-WebRequest` (Windows PowerShell 5.1). Tape `curl.exe` pour être sûr d'appeler le vrai curl.
+
+### À toi de jouer
+Pour chaque situation, donne le code d'état le plus adapté et justifie :
+1. Un client crée un élève avec `POST /eleves` ; l'élève est enregistré sous l'identifiant 57.
+2. Un client envoie un JSON auquel il manque l'accolade fermante.
+3. Un client envoie un JSON correct, mais la date de naissance vaut `"2031-02-30"`.
+4. Un élève connecté demande `GET /notes` d'un autre élève.
+5. Un client sans jeton demande `GET /notes`.
+6. Un client envoie `DELETE /classes` alors que l'API n'autorise que GET et POST sur cette URL.
+7. Le serveur de base de données est arrêté et l'API ne peut rien lire.
+8. Teste ensuite avec curl les codes renvoyés par `https://httpbin.org/status/418` et `https://httpbin.org/status/503`. Que fait l'option `-o /dev/null` ?
+
+### Correction
+1. `201 Created`, avec `Location: /eleves/57` et, en général, l'élève créé dans le corps.
+2. `400 Bad Request` : le corps ne peut même pas être analysé.
+3. `422 Unprocessable Content` : le JSON est bien formé mais la valeur est invalide (beaucoup d'API répondent aussi `400` ; les deux se défendent, l'important est d'être cohérent et d'expliquer l'erreur dans le corps).
+4. `403 Forbidden` : il est authentifié mais n'a pas le droit. Certaines API préfèrent `404` pour ne pas révéler que la ressource existe.
+5. `401 Unauthorized`, avec un en-tête `WWW-Authenticate: Bearer`.
+6. `405 Method Not Allowed`, avec `Allow: GET, POST`.
+7. `503 Service Unavailable` si l'indisponibilité est connue et temporaire, sinon `500`. Jamais `404` : la ressource existe sans doute, c'est le serveur qui a un problème.
+8. `curl -s -o /dev/null -w '%{http_code}\n' https://httpbin.org/status/418` affiche `418` (« I'm a teapot », une plaisanterie historique réservée par la RFC 9110), puis `503`. L'option `-o /dev/null` écrit le corps dans le « trou noir » du système : il n'est pas affiché (sous Windows, utilise `-o NUL`).
+"""
+
+    codeblock "bash" {
+      title: "Cache conditionnel avec ETag"
+      code: """
+# 1. Récupérer l'ETag de la ressource
+curl -sI https://jsonplaceholder.typicode.com/posts/1 | grep -i etag
+# etag: W/"124-yiKdLzqO5gfBrJFrcdJ8Yq0LGnU"
+
+# 2. Redemander en disant « j'ai déjà cette version »
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'If-None-Match: W/"124-yiKdLzqO5gfBrJFrcdJ8Yq0LGnU"' \
+  https://jsonplaceholder.typicode.com/posts/1
+# 304 si la version n'a pas changé (la valeur exacte de l'ETag peut différer chez toi)
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Que signifie un code d’état de la famille 5xx ?" {
+        - "la requête du client est mal formée"
+        + "le serveur a rencontré un problème en traitant la requête"
+        - "la ressource a été déplacée"
+        - "la requête a réussi sans corps de réponse"
+        explanation: "Les 5xx sont des erreurs côté serveur ; le client peut réessayer plus tard. Les 4xx sont des erreurs du client, les 3xx des redirections, et 204 un succès sans corps."
+      }
+      question "Une API répond 201 à ton POST. Quel en-tête lis-tu pour connaître l’adresse de la ressource créée ?" {
+        - "Content-Location"
+        - "Host"
+        + "Location"
+        - "Referer"
+        explanation: "Avec 201 Created, l'en-tête Location donne l'URL de la nouvelle ressource, par exemple /posts/101 sur JSONPlaceholder. Referer indique la page d'où vient le client."
+      }
+      question "Tu es connecté, mais tu demandes une ressource réservée aux administrateurs. Quel code attends-tu ?" {
+        - "401"
+        + "403"
+        - "404"
+        - "400"
+        explanation: "403 Forbidden signifie que le serveur sait qui tu es mais refuse l'accès. 401 indique une authentification absente ou invalide. Certaines API répondent 404 pour masquer l'existence de la ressource, mais le code prévu est 403."
+      }
+      question "Quel en-tête accompagne normalement une réponse 401 ?" {
+        + "WWW-Authenticate"
+        - "Retry-After"
+        - "Location"
+        - "Allow"
+        explanation: "WWW-Authenticate indique la méthode d'authentification attendue (par exemple Bearer). Allow va avec 405, Retry-After avec 429 ou 503, Location avec 201 ou 3xx."
+      }
+      question "Quelle est la différence entre Content-Type et Accept ?" {
+        - "ce sont deux noms du même en-tête"
+        + "Content-Type décrit le corps envoyé, Accept les formats voulus en réponse"
+        - "Accept décrit le corps envoyé, Content-Type les formats voulus en réponse"
+        - "Content-Type n'existe que dans les réponses"
+        explanation: "Content-Type décrit le format du corps du message qui le porte (requête ou réponse). Accept, dans une requête, liste les formats que le client sait lire."
+      }
+      question "Quel code renvoie un serveur quand le client a dépassé son quota de requêtes ?" {
+        - "403"
+        - "503"
+        + "429"
+        - "409"
+        explanation: "429 Too Many Requests (RFC 6585) indique une limitation de débit ; il est souvent accompagné de Retry-After. 503 signale un serveur indisponible pour tout le monde, pas un quota personnel."
+      }
+      question "Ton JSON est bien formé, mais le champ age vaut -4. Quel code est le plus précis ?" {
+        - "400 Bad Request"
+        + "422 Unprocessable Content"
+        - "415 Unsupported Media Type"
+        - "500 Internal Server Error"
+        explanation: "422 signifie que la syntaxe est correcte mais que le contenu ne peut pas être traité. 400 est aussi utilisé par certaines API, mais il désigne surtout une requête qu'on ne peut pas analyser. 415 concerne le format (Content-Type) et 500 un bogue serveur."
+      }
+      question "Le client renvoie If-None-Match avec l’ETag de sa copie, et la ressource n’a pas changé. Que répond le serveur ?" {
+        - "200 avec la ressource complète"
+        + "304 Not Modified, sans corps"
+        - "412 Precondition Failed"
+        - "204 No Content"
+        explanation: "304 dit au client que sa copie en cache est toujours valable, ce qui évite de renvoyer le corps. 412 est la réponse à un If-Match qui ne correspond plus."
+      }
+      question "Deux personnes modifient la même fiche. Quel mécanisme évite que la seconde écrase sans le savoir le travail de la première ?" {
+        - "l'en-tête Cache-Control: no-store"
+        + "If-Match avec l'ETag lu avant la modification"
+        - "une redirection 307"
+        - "l'en-tête Accept"
+        explanation: "Avec If-Match, la modification n'est appliquée que si la version n'a pas changé ; sinon le serveur répond 412 et le client doit relire la fiche. C'est le contrôle de concurrence optimiste."
+      }
+      question "Quelle commande affiche seulement le code d’état d’une réponse ?" {
+        - "curl -I -s https://api.exemple.fr | head -1"
+        + "curl -s -o /dev/null -w '%{http_code}' https://api.exemple.fr"
+        - "curl --status https://api.exemple.fr"
+        - "curl -X CODE https://api.exemple.fr"
+        explanation: "-w '%{http_code}' affiche le code après le transfert, -o /dev/null jette le corps et -s supprime la progression. La première commande affiche la ligne d'état complète d'une requête HEAD, pas le code seul ; --status n'existe pas."
+      }
+      question "Ton POST est redirigé. Quel code garantit que le client renverra un POST, avec le même corps, vers la nouvelle adresse ?" {
+        - "301"
+        - "302"
+        + "307"
+        - "304"
+        explanation: "307 (temporaire) et 308 (permanent) interdisent de changer la méthode. Avec 301 et 302, de nombreux clients transforment le POST en GET, et le corps est perdu."
+      }
+      question "Une API derrière un répartiteur de charge renvoie 504. Que s’est-il passé ?" {
+        - "le client a envoyé un JSON invalide"
+        - "la ressource n'existe pas"
+        + "le relais n'a pas reçu de réponse à temps du serveur applicatif"
+        - "le client n'est pas authentifié"
+        explanation: "504 Gateway Timeout est émis par un intermédiaire (proxy, répartiteur) qui a attendu le serveur derrière lui trop longtemps. 502 Bad Gateway signale une réponse invalide de ce même serveur."
+      }
+      question "Sous Windows PowerShell 5.1, pourquoi taper curl.exe plutôt que curl ?" {
+        - "curl n'est pas installé sur Windows"
+        + "curl peut être un alias de Invoke-WebRequest, qui n'accepte pas les mêmes options"
+        - "curl.exe est plus rapide"
+        - "curl sans .exe ne gère pas HTTPS"
+        explanation: "Dans Windows PowerShell 5.1, curl est un alias de Invoke-WebRequest. Les options -s, -o ou -w y provoquent des erreurs. curl.exe appelle le vrai curl, livré avec Windows 10 et 11."
+      }
+    }
+  }
+
+  module "curl-pratique" {
+    title: "Chapitre 3 : appeler une API avec curl"
+    duration: "35min"
+    content: """
+### Pourquoi curl
+**curl** est un client HTTP en ligne de commande, présent sur Linux, macOS et Windows 10/11. C'est l'outil de référence pour tester une API : la documentation de presque toutes les API donne ses exemples en curl, et une commande curl se copie dans un ticket pour montrer exactement ce qu'on a envoyé.
+
+Dans ce chapitre, tu utilises **JSONPlaceholder** (`https://jsonplaceholder.typicode.com`), une fausse API de blog faite pour s'entraîner : elle contient 100 articles (`/posts`), 500 commentaires, 10 utilisateurs, et elle accepte POST, PUT, PATCH et DELETE. Elle répond comme si la modification avait eu lieu, mais **n'enregistre rien** : tu ne peux rien casser.
+
+### Les options essentielles
+| Option | Effet |
+|---|---|
+| `-X MÉTHODE` | choisit la méthode (`-X DELETE`) ; inutile pour GET, et pour POST quand `-d` est présent |
+| `-H 'Nom: valeur'` | ajoute un en-tête (répétable) |
+| `-d 'données'` | envoie un corps ; passe la méthode en POST et met `Content-Type: application/x-www-form-urlencoded` |
+| `--json 'données'` | envoie un corps JSON ; ajoute `Content-Type: application/json` et `Accept: application/json` (curl 7.82.0 et plus) |
+| `-d @fichier.json` | lit le corps dans un fichier |
+| `-i` | affiche les en-têtes de réponse |
+| `-v` | affiche tout l'échange |
+| `-s` | mode silencieux (pas de barre de progression) |
+| `-o fichier` | écrit le corps dans un fichier |
+| `-w '%{http_code}'` | affiche le code d'état à la fin |
+| `-L` | suit les redirections |
+| `-f` (`--fail`) | renvoie un code de sortie 22 si le code HTTP est 400 ou plus |
+| `-u utilisateur:motdepasse` | authentification Basic |
+| `-G` avec `--data-urlencode` | place les données dans la chaîne de requête d'un GET, correctement encodées |
+| `--max-time 10` | abandonne après 10 secondes |
+
+Mets toujours les URL qui contiennent `?` ou `&` entre **apostrophes** : sinon le shell interprète `&` (lancement en arrière-plan) et `?` (motif de fichiers).
+
+### Le cycle complet sur une ressource
+**Lire la collection, puis un élément**
+```bash
+curl -s https://jsonplaceholder.typicode.com/posts | head -20
+curl -s https://jsonplaceholder.typicode.com/posts/1
+```
+
+**Filtrer avec la chaîne de requête**
+```bash
+curl -s 'https://jsonplaceholder.typicode.com/posts?userId=1'
+curl -s https://jsonplaceholder.typicode.com/posts/1/comments
+```
+
+**Créer**
+```bash
+curl -s -i https://jsonplaceholder.typicode.com/posts \
+  --json '{"title": "Sortie au musée", "body": "Départ 8 h", "userId": 1}'
+```
+Réponse : `HTTP/2 201`, un en-tête `location: https://jsonplaceholder.typicode.com/posts/101` et le corps avec `"id": 101`.
+
+Avec un curl antérieur à 7.82.0 (Debian 11, par exemple), la forme équivalente est :
+```bash
+curl -s -X POST https://jsonplaceholder.typicode.com/posts \
+  -H 'Content-Type: application/json' \
+  -d '{"title": "Sortie au musée", "body": "Départ 8 h", "userId": 1}'
+```
+Oublier `-H 'Content-Type: application/json'` est l'erreur la plus fréquente : curl annonce alors un formulaire, et beaucoup d'API répondent `415` ou `400`, ou ignorent le corps.
+
+**Remplacer entièrement (PUT) ou modifier une partie (PATCH)**
+```bash
+curl -s -X PUT https://jsonplaceholder.typicode.com/posts/1 \
+  --json '{"id": 1, "title": "Nouveau titre", "body": "Nouveau texte", "userId": 1}'
+
+curl -s -X PATCH https://jsonplaceholder.typicode.com/posts/1 \
+  --json '{"title": "Titre corrigé"}'
+```
+Avec `--json`, curl choisit POST : `-X PUT` ou `-X PATCH` change seulement la méthode.
+
+**Supprimer**
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X DELETE https://jsonplaceholder.typicode.com/posts/1
+# 200
+```
+
+### Envoyer du JSON sous Windows
+Dans **cmd.exe**, les apostrophes ne protègent rien : il faut des guillemets doubles à l'extérieur et doubler... la situation devient vite illisible. La méthode fiable, sur tous les systèmes, est le **fichier** :
+```bash
+curl.exe -s https://jsonplaceholder.typicode.com/posts --json @article.json
+```
+Dans PowerShell, tu peux aussi utiliser la commande native, qui convertit le JSON en objets :
+```powershell
+Invoke-RestMethod -Uri https://jsonplaceholder.typicode.com/posts/1
+Invoke-RestMethod -Method Post -Uri https://jsonplaceholder.typicode.com/posts `
+  -ContentType 'application/json' -Body '{"title": "essai", "userId": 1}'
+```
+
+### Rendre le JSON lisible
+La réponse arrive souvent sur une seule ligne. Deux outils :
+```bash
+curl -s https://jsonplaceholder.typicode.com/users/1 | python3 -m json.tool
+curl -s https://jsonplaceholder.typicode.com/users/1 | jq '.address.city'
+```
+`python3 -m json.tool` est livré avec Python. `jq` (`sudo apt install jq`) sait en plus extraire des champs : `.name`, `.address.city`, `.[0].title`, `length`.
+
+### curl dans un script
+Dans un script de supervision, combine `-s`, `-f` et `--max-time` et teste le code de sortie :
+```bash
+if curl -sf --max-time 5 -o /dev/null https://jsonplaceholder.typicode.com/posts/1; then
+  echo "API joignable"
+else
+  echo "API en panne (code de sortie $?)"
+fi
+```
+Sans `-f`, curl considère une réponse 404 ou 500 comme un succès : il a bien reçu une réponse HTTP. Le code de sortie ne dit rien du code HTTP.
+
+### À toi de jouer
+Avec JSONPlaceholder :
+1. Affiche le nom et la ville de l'utilisateur 3 (avec `jq` ou `python3 -m json.tool`).
+2. Compte les articles de l'utilisateur 2.
+3. Crée un commentaire sur l'article 5 (champs `postId`, `name`, `email`, `body`) en écrivant le corps dans un fichier `commentaire.json`. Note le code d'état et l'identifiant renvoyé.
+4. Modifie seulement le champ `completed` de la tâche `/todos/1` pour le passer à `true`. Quelle méthode choisis-tu ?
+5. Un camarade lance `curl -d '{"title":"x"}' https://jsonplaceholder.typicode.com/posts` et obtient `{"{\"title\":\"x\"}": "", "id": 101}`. Explique ce qui s'est passé.
+
+### Correction
+1. `curl -s https://jsonplaceholder.typicode.com/users/3 | jq '{nom: .name, ville: .address.city}'` affiche le nom `Clementine Bauch` et la ville `McKenziehaven`.
+2. `curl -s 'https://jsonplaceholder.typicode.com/posts?userId=2' | jq length` affiche `10` (chaque utilisateur a 10 articles).
+3. Contenu de `commentaire.json` :
+   `{"postId": 5, "name": "Question", "email": "eleve@example.com", "body": "Merci pour l'article"}`
+   Commande : `curl -s -i https://jsonplaceholder.typicode.com/comments --json @commentaire.json`. Code `201`, identifiant `501` (il y a déjà 500 commentaires).
+4. `PATCH`, car on ne modifie qu'un champ : `curl -s -X PATCH https://jsonplaceholder.typicode.com/todos/1 --json '{"completed": true}'`. Avec PUT, il faudrait envoyer la tâche complète, sinon les autres champs seraient perdus.
+5. `-d` sans en-tête envoie `Content-Type: application/x-www-form-urlencoded`. Le serveur a lu le corps comme un formulaire : tout le texte JSON est devenu le nom d'un champ vide. Il fallait `--json` ou `-H 'Content-Type: application/json'`.
+"""
+
+    codeblock "bash" {
+      title: "Tester toutes les méthodes sur une ressource"
+      code: """
+API=https://jsonplaceholder.typicode.com
+for m in GET PUT PATCH DELETE; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X "$m" \
+         -H 'Content-Type: application/json' -d '{"title":"t"}' "$API/posts/1")
+  echo "$m -> $code"
+done
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelle option de curl ajoute un en-tête à la requête ?" {
+        - "-d"
+        + "-H"
+        - "-X"
+        - "-i"
+        explanation: "-H 'Nom: valeur' ajoute un en-tête. -d envoie un corps, -X choisit la méthode et -i affiche les en-têtes de la réponse."
+      }
+      question "Que fait curl -d sans autre option sur la méthode et les en-têtes ?" {
+        - "il envoie un GET avec les données dans l'URL"
+        + "il envoie un POST avec Content-Type: application/x-www-form-urlencoded"
+        - "il envoie un POST avec Content-Type: application/json"
+        - "il envoie un PUT"
+        explanation: "-d passe la méthode en POST et annonce un formulaire. Pour du JSON, il faut --json ou ajouter -H 'Content-Type: application/json'."
+      }
+      question "Quels en-têtes l’option --json ajoute-t-elle ?" {
+        - "seulement Content-Type: application/json"
+        + "Content-Type: application/json et Accept: application/json"
+        - "Authorization et Content-Type"
+        - "aucun, elle vérifie seulement la syntaxe JSON"
+        explanation: "--json (curl 7.82.0) envoie les données telles quelles en POST et ajoute les deux en-têtes. curl ne vérifie pas que le JSON est valide."
+      }
+      question "Pourquoi entourer d’apostrophes une URL comme https://api.fr/x?a=1&b=2 dans le shell ?" {
+        - "pour forcer HTTPS"
+        + "pour que le shell n'interprète pas & et ?"
+        - "pour encoder les espaces"
+        - "parce que curl refuse les URL sans apostrophes"
+        explanation: "Sans apostrophes, & lance la commande en arrière-plan et coupe l'URL, et ? peut être pris pour un motif de fichiers. curl ne reçoit alors qu'une partie de l'adresse."
+      }
+      question "Sans l’option -f, quel code de sortie renvoie curl quand le serveur répond 404 ?" {
+        + "0"
+        - "4"
+        - "22"
+        - "404"
+        explanation: "Pour curl, recevoir une réponse HTTP est un succès, quel que soit le code. Avec -f (--fail), il renvoie 22 pour un code HTTP de 400 ou plus. Un code de sortie ne peut pas valoir 404 (il est limité à 0-255)."
+      }
+      question "Tu veux changer seulement le titre d’un article sans renvoyer les autres champs. Quelle méthode ?" {
+        - "PUT"
+        + "PATCH"
+        - "POST"
+        - "GET"
+        explanation: "PATCH applique une modification partielle. PUT remplace toute la ressource : les champs absents risquent d'être effacés. POST crée une nouvelle ressource."
+      }
+      question "Comment envoyer en JSON le contenu du fichier eleve.json ?" {
+        - "curl --json eleve.json URL"
+        + "curl --json @eleve.json URL"
+        - "curl -F eleve.json URL"
+        - "curl -o eleve.json URL"
+        explanation: "Le @ indique un nom de fichier dont curl lit le contenu. Sans @, curl enverrait le texte eleve.json lui-même. -o écrit la réponse dans un fichier, -F envoie un formulaire multipart."
+      }
+      question "Quelle commande extrait la ville de l’utilisateur dans le JSON renvoyé ?" {
+        - "curl -s URL | grep city"
+        + "curl -s URL | jq '.address.city'"
+        - "curl -s URL | jq city"
+        - "curl -s URL --field address.city"
+        explanation: "jq suit le chemin .address.city dans la structure JSON. grep ne comprend pas le JSON et renvoie la ligne entière ; jq city sans point est une erreur ; --field n'existe pas dans curl."
+      }
+      question "JSONPlaceholder répond 201 à ton POST, mais l’article 101 n’existe pas quand tu le relis. Pourquoi ?" {
+        - "le POST a échoué malgré le 201"
+        - "il faut attendre la réplication"
+        + "ce service de test simule les écritures sans les enregistrer"
+        - "il faut lire l'article avec PATCH"
+        explanation: "JSONPlaceholder est conçu pour s'entraîner : il renvoie la réponse qu'une vraie API donnerait, mais ne modifie pas ses données. Sur une vraie API, la ressource serait lisible juste après le 201."
+      }
+      question "Quelle option fait suivre à curl une redirection 301 ?" {
+        - "-R"
+        - "-f"
+        + "-L"
+        - "-r"
+        explanation: "-L (--location) suit l'en-tête Location des réponses 3xx. Sans lui, curl affiche la réponse de redirection et s'arrête."
+      }
+      question "Quelle commande PowerShell native appelle une API et convertit la réponse JSON en objets ?" {
+        - "Get-Content"
+        + "Invoke-RestMethod"
+        - "Test-NetConnection"
+        - "ConvertTo-Html"
+        explanation: "Invoke-RestMethod envoie la requête et convertit automatiquement le JSON en objets PowerShell. Invoke-WebRequest renvoie la réponse brute ; Test-NetConnection teste seulement un port."
+      }
+      question "Dans un script, pourquoi ajouter --max-time 5 à curl ?" {
+        - "pour limiter la taille de la réponse"
+        + "pour ne pas rester bloqué si le serveur ne répond pas"
+        - "pour réessayer 5 fois"
+        - "pour mettre la réponse en cache 5 secondes"
+        explanation: "--max-time fixe une durée maximale pour toute l'opération ; au-delà, curl abandonne avec le code de sortie 28. Sans limite, un script de supervision peut rester bloqué. --retry sert à réessayer."
+      }
+      question "Une API répond 415 à ton POST JSON. Quelle est la cause la plus probable ?" {
+        - "le jeton a expiré"
+        + "l'en-tête Content-Type est absent ou incorrect"
+        - "l'URL n'existe pas"
+        - "tu as envoyé trop de requêtes"
+        explanation: "415 Unsupported Media Type signifie que le serveur refuse le format annoncé. Avec curl -d sans -H, le corps est annoncé comme formulaire. Un jeton expiré donne 401, une URL inconnue 404, trop de requêtes 429."
+      }
+    }
+  }
+
+  module "rest-json" {
+    title: "Chapitre 4 : REST, ressources, verbes et JSON"
+    duration: "35min"
+    content: """
+### REST en une phrase
+**REST** (REpresentational State Transfer) est un **style d'architecture**, décrit en 2000 par Roy Fielding dans sa thèse. Ce n'est ni un protocole ni une norme : c'est un ensemble de contraintes. Une API qui les respecte est dite **RESTful**. En pratique, on appelle « API REST » une API HTTP qui :
+• expose des **ressources** identifiées par des URL ;
+• utilise les **méthodes HTTP** pour agir dessus, dans leur sens normal ;
+• échange des **représentations** de ces ressources (le plus souvent en JSON) ;
+• reste **sans état** : chaque requête contient tout ce qu'il faut pour être traitée.
+
+Les contraintes de Fielding comprennent aussi la séparation client-serveur, la possibilité de mettre en cache, un système en couches (proxies, répartiteurs) et une interface uniforme. Beaucoup d'API dites REST n'en respectent qu'une partie ; ce n'est pas grave, l'important est d'être cohérent et documenté.
+
+### Des noms pour les ressources, des verbes pour les actions
+Une URL désigne une **chose** ; la méthode dit ce qu'on en fait.
+
+| Action | Requête | Réponse typique |
+|---|---|---|
+| lister les élèves | `GET /eleves` | 200 et un tableau |
+| lire un élève | `GET /eleves/42` | 200, ou 404 |
+| créer un élève | `POST /eleves` | 201 et `Location: /eleves/42` |
+| remplacer un élève | `PUT /eleves/42` | 200 ou 204 |
+| modifier une partie | `PATCH /eleves/42` | 200 |
+| supprimer | `DELETE /eleves/42` | 204 |
+| notes d'un élève | `GET /eleves/42/notes` | 200 |
+
+À éviter : `GET /getEleve?id=42`, `POST /supprimerEleve`, `GET /eleves/42/delete`. Le verbe est déjà dans la méthode. Règles d'usage :
+• noms au **pluriel** pour les collections (`/eleves`, `/salles`) ;
+• minuscules et tirets (`/annees-scolaires`) ;
+• imbrication limitée à un niveau (`/classes/12/eleves`, pas `/etablissements/3/classes/12/eleves/42/notes/7`) ;
+• les filtres, tris et pages passent dans la chaîne de requête : `GET /eleves?classe=BTS1&tri=nom`.
+
+### Méthodes sûres et idempotentes
+Deux propriétés définies par la RFC 9110 guident tout le reste :
+• une méthode est **sûre** (safe) si elle ne demande aucune modification : `GET`, `HEAD`, `OPTIONS`, `TRACE` ;
+• une méthode est **idempotente** si l'envoyer une fois ou dix fois a **le même effet** sur le serveur : les méthodes sûres, plus `PUT` et `DELETE`.
+
+| Méthode | Sûre | Idempotente |
+|---|---|---|
+| GET, HEAD, OPTIONS | oui | oui |
+| PUT | non | oui |
+| DELETE | non | oui |
+| POST | non | non |
+| PATCH | non | pas garanti |
+
+Pourquoi c'est important : sur un réseau, une requête peut partir sans que la réponse revienne (coupure, délai dépassé). Le client ne sait pas si le serveur l'a traitée.
+• Pour une requête **idempotente**, il peut la renvoyer sans risque : remettre deux fois le même élève à la même URL avec PUT donne le même résultat ; supprimer deux fois `/eleves/42` laisse l'élève supprimé (la seconde fois répond peut-être 404, mais l'état du serveur est le même).
+• Pour un **POST**, renvoyer peut créer **deux** élèves ou débiter **deux** fois un compte. Certaines API de paiement acceptent un en-tête `Idempotency-Key` : le client tire une valeur unique par opération, et le serveur ignore les doublons portant la même clé.
+
+Attention, idempotent ne veut pas dire « même réponse » : c'est l'**effet** sur le serveur qui compte.
+
+### JSON, le format d'échange
+**JSON** (JavaScript Object Notation, RFC 8259) est un format texte. Son type de média est `application/json`, et il doit être encodé en **UTF-8** entre systèmes ouverts. Il connaît six sortes de valeurs :
+
+| Type | Exemple |
+|---|---|
+| objet | `{"nom": "Durand", "age": 17}` |
+| tableau | `[12, 15.5, 9]` |
+| chaîne | `"BTS SIO"` (guillemets doubles obligatoires) |
+| nombre | `17`, `-3`, `15.5`, `1e3` |
+| booléen | `true`, `false` |
+| nul | `null` |
+
+Exemple d'élève :
+```json
+{
+  "id": 42,
+  "nom": "Durand",
+  "prenom": "Léa",
+  "classe": "SIO1",
+  "options": ["SLAM", "anglais"],
+  "majeur": false,
+  "tuteur": null,
+  "adresse": {"ville": "Marseille", "code_postal": "13001"}
+}
+```
+
+### Les erreurs de syntaxe qui reviennent toujours
+• **apostrophes** au lieu de guillemets : `{'nom': 'Léa'}` est invalide (c'est la notation d'un dictionnaire Python, pas du JSON) ;
+• **virgule finale** : `[1, 2, 3,]` est invalide ;
+• **commentaires** : `// ...` et `/* ... */` n'existent pas en JSON ;
+• **clés sans guillemets** : `{nom: "Léa"}` est invalide ;
+• `True`, `None`, `NaN` n'existent pas : on écrit `true`, `null`, et il n'y a pas d'équivalent de NaN ;
+• les **zéros en tête** sont interdits dans les nombres : un code postal `01000` doit être une chaîne `"01000"`.
+
+Pour vérifier un fichier :
+```bash
+python3 -m json.tool eleve.json        # affiche le JSON indenté, ou l'erreur avec ligne et colonne
+jq . eleve.json                        # même chose avec jq
+```
+
+### À toi de jouer
+1. Pour une API de réservation de salles du lycée, écris les requêtes (méthode + URL) pour : lister les salles du bâtiment B ; lire la salle 12 ; réserver la salle 12 ; annuler la réservation 830 ; lister les réservations de la salle 12.
+2. Classe ces opérations en idempotentes ou non : `PUT /salles/12` avec la fiche complète ; `POST /reservations` ; `DELETE /reservations/830` ; `PATCH /compteurs/1` avec `{"increment": 1}` ; `GET /salles`.
+3. Trouve les quatre erreurs de ce JSON, puis vérifie ta version corrigée avec `python3 -m json.tool` :
+```text
+{
+  'salle': "B12",
+  "capacite": 030,
+  "videoprojecteur": True,
+  "equipements": ["PC", "tableau",],
+}
+```
+
+### Correction
+1. `GET /salles?batiment=B` ; `GET /salles/12` ; `POST /reservations` avec un corps `{"salle_id": 12, "debut": "...", "fin": "..."}` (ou `POST /salles/12/reservations`) ; `DELETE /reservations/830` ; `GET /salles/12/reservations`.
+2. Idempotentes : `PUT /salles/12`, `DELETE /reservations/830`, `GET /salles`. Non idempotentes : `POST /reservations` (deux envois = deux réservations) et ce `PATCH` (chaque envoi ajoute 1 au compteur). Un PATCH `{"etat": "ferme"}` serait, lui, idempotent : c'est le contenu de la modification qui décide.
+3. Les erreurs : apostrophes autour de `salle` ; nombre `030` avec zéro en tête ; `True` au lieu de `true` ; virgules finales après `"tableau"` et après le tableau (deux virgules en trop). Version correcte :
+```json
+{
+  "salle": "B12",
+  "capacite": 30,
+  "videoprojecteur": true,
+  "equipements": ["PC", "tableau"]
+}
+```
+`python3 -m json.tool salle.json` réaffiche alors le document sans message d'erreur.
+"""
+
+    codeblock "bash" {
+      title: "Valider et explorer du JSON"
+      code: """
+# Valider un fichier (code de sortie 0 si valide)
+python3 -m json.tool salle.json > /dev/null && echo "JSON valide"
+
+# Erreur typique affichée pour une virgule finale :
+# Illegal trailing comma before end of array: line 5 column 32 (char 104)
+# (le texte exact dépend de la version de Python)
+
+# Explorer une réponse d'API avec jq
+curl -s https://jsonplaceholder.typicode.com/users | jq '.[].name'
+curl -s https://jsonplaceholder.typicode.com/users | jq 'map(select(.address.city == "Gwenborough")) | length'
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Qu’est-ce que REST ?" {
+        - "un protocole réseau normalisé par l'IETF"
+        + "un style d'architecture fondé sur des contraintes, décrit par Roy Fielding"
+        - "un format de données concurrent de JSON"
+        - "une bibliothèque Python pour écrire des API"
+        explanation: "REST est un style d'architecture (thèse de Roy Fielding, 2000). Il s'appuie sur HTTP en pratique, mais ce n'est pas un protocole ; JSON est un format de données, souvent utilisé avec REST."
+      }
+      question "Quelle URL respecte le mieux les conventions REST pour supprimer l’élève 42 ?" {
+        - "GET /supprimerEleve?id=42"
+        - "POST /eleves/42/delete"
+        + "DELETE /eleves/42"
+        - "DELETE /eleve/supprimer/42"
+        explanation: "L'URL désigne la ressource (/eleves/42) et la méthode DELETE dit l'action. Mettre un verbe dans l'URL fait double emploi, et un GET ne doit jamais modifier quoi que ce soit."
+      }
+      question "Quelle méthode n’est pas idempotente ?" {
+        - "PUT"
+        - "DELETE"
+        + "POST"
+        - "GET"
+        explanation: "Envoyer deux fois un POST peut créer deux ressources. GET, PUT et DELETE sont idempotentes selon la RFC 9110 : les répéter laisse le serveur dans le même état."
+      }
+      question "Pourquoi l’idempotence compte-t-elle quand une requête n’obtient pas de réponse ?" {
+        - "parce qu'une requête idempotente est plus rapide"
+        + "parce qu'on peut renvoyer sans risque une requête idempotente"
+        - "parce que le serveur met en cache les requêtes idempotentes"
+        - "parce qu'une requête idempotente n'a pas besoin d'authentification"
+        explanation: "Si la réponse se perd, le client ne sait pas si l'action a eu lieu. Pour PUT ou DELETE, il peut réessayer : l'effet final sera le même. Pour POST, réessayer risque un doublon."
+      }
+      question "Un client envoie deux fois DELETE /eleves/42. La seconde réponse est 404. L’opération est-elle idempotente ?" {
+        - "non, car les deux réponses sont différentes"
+        + "oui, car l'état du serveur est le même après une ou deux requêtes"
+        - "non, car 404 est une erreur"
+        - "oui, mais seulement si la seconde réponse est 204"
+        explanation: "L'idempotence porte sur l'effet sur le serveur, pas sur la réponse. Après un ou deux DELETE, l'élève 42 n'existe plus : l'effet est identique."
+      }
+      question "Quelles méthodes la RFC 9110 définit-elle comme sûres ?" {
+        - "GET et POST"
+        + "GET, HEAD, OPTIONS et TRACE"
+        - "GET, PUT et DELETE"
+        - "toutes sauf DELETE"
+        explanation: "Une méthode sûre ne demande aucune modification côté serveur. PUT et DELETE sont idempotentes mais pas sûres, puisqu'elles modifient l'état."
+      }
+      question "Lequel de ces documents est du JSON valide ?" {
+        - "{'nom': 'Léa'}"
+        - "{nom: \"Léa\"}"
+        + "{\"nom\": \"Léa\", \"tuteur\": null}"
+        - "{\"nom\": \"Léa\",}"
+        explanation: "JSON exige des guillemets doubles autour des clés et des chaînes, refuse les virgules finales, et s'écrit null en minuscules. Les apostrophes sont la notation Python, pas JSON."
+      }
+      question "Comment représenter en JSON le code postal 01000 sans perdre le zéro ?" {
+        - "01000"
+        + "\"01000\""
+        - "1000"
+        - "0x1000"
+        explanation: "Un nombre JSON ne peut pas commencer par un zéro (sauf 0 lui-même). Un code postal, un numéro de téléphone ou un identifiant ne sert pas aux calculs : on l'écrit en chaîne."
+      }
+      question "Quel type de média désigne un corps JSON ?" {
+        - "text/json"
+        + "application/json"
+        - "application/javascript"
+        - "json/utf-8"
+        explanation: "Le type enregistré par la RFC 8259 est application/json. text/json n'est pas standard, application/javascript désigne du code JavaScript."
+      }
+      question "Comment écrire la valeur booléenne vraie en JSON ?" {
+        - "True"
+        - "TRUE"
+        + "true"
+        - "1"
+        explanation: "Les littéraux JSON sont en minuscules : true, false, null. True est la notation Python ; 1 est un nombre, pas un booléen."
+      }
+      question "Tu dois lister les élèves de la classe SIO1 triés par nom. Quelle requête est la plus conforme ?" {
+        - "GET /eleves/SIO1/tri/nom"
+        + "GET /eleves?classe=SIO1&tri=nom"
+        - "POST /eleves/rechercher avec classe et tri dans l'URL"
+        - "GET /listerElevesParClasse/SIO1"
+        explanation: "Les filtres et le tri sont des paramètres de lecture : ils passent dans la chaîne de requête d'un GET sur la collection. Le chemin reste réservé à l'identification des ressources."
+      }
+      question "Quelle commande vérifie qu’un fichier contient du JSON valide ?" {
+        - "cat fichier.json | json"
+        + "python3 -m json.tool fichier.json"
+        - "curl --check fichier.json"
+        - "python3 fichier.json"
+        explanation: "Le module json.tool de Python lit le fichier et l'affiche indenté, ou signale l'erreur avec sa ligne et sa colonne. jq . fichier.json fait la même chose."
+      }
+      question "Un PATCH envoie un champ increment valant 1 pour ajouter 1 à un compteur. Est-il idempotent ?" {
+        - "oui, PATCH est toujours idempotent"
+        + "non, chaque envoi change encore la valeur"
+        - "oui, car le corps est identique"
+        - "non, car PATCH est une méthode sûre"
+        explanation: "PATCH n'est pas garanti idempotent : tout dépend de la modification. Remplacer un champ par une valeur fixe l'est ; ajouter 1 ne l'est pas. PATCH n'est pas une méthode sûre."
+      }
+    }
+  }
+
+  module "authentification" {
+    title: "Chapitre 5 : s'authentifier, clés d'API, Bearer et OAuth 2"
+    duration: "40min"
+    content: """
+### Authentification et autorisation
+Deux questions différentes :
+• **authentification** (authentication) : qui es-tu ? Le client prouve son identité ;
+• **autorisation** (authorization) : as-tu le droit de faire cela ? Le serveur vérifie les permissions de cette identité.
+
+En HTTP, la preuve voyage presque toujours dans l'en-tête `Authorization`, sous la forme `Authorization: <schéma> <valeur>`. Comme HTTP est sans état, elle est renvoyée **à chaque requête**. Sans HTTPS, n'importe qui sur le chemin peut la lire : aucune des méthodes ci-dessous n'est acceptable en HTTP clair.
+
+### La clé d'API
+Le fournisseur te donne une chaîne aléatoire longue, liée à ton compte : `sk_test_8f3c...`. Tu l'envoies dans un en-tête :
+```bash
+curl -s -H 'X-API-Key: 8f3c2a91d0...' https://api.exemple.fr/v1/meteo
+```
+Le nom de l'en-tête dépend de l'API (`X-API-Key`, `Authorization: ApiKey ...`, `Authorization: Bearer ...`) : lis la documentation.
+
+Certaines API acceptent la clé dans l'URL (`?api_key=...`). C'est à éviter : l'URL complète est enregistrée dans les journaux du serveur, des proxies, dans l'historique du navigateur et parfois dans l'en-tête `Referer` envoyé à d'autres sites.
+
+Une clé d'API identifie une **application**, pas une personne. Elle convient pour un script ou un serveur qui appelle un service ; elle ne doit jamais être livrée dans une application mobile ou une page web, où n'importe qui peut l'extraire.
+
+### L'authentification Basic
+Le schéma **Basic** (RFC 7617) envoie `identifiant:motdepasse` encodé en **Base64** :
+```bash
+printf 'alice:secret' | base64
+# YWxpY2U6c2VjcmV0
+curl -s -H 'Authorization: Basic YWxpY2U6c2VjcmV0' https://api.exemple.fr/
+curl -s -u alice:secret https://api.exemple.fr/      # curl fait l'encodage pour toi
+```
+Base64 est un **encodage**, pas un chiffrement : `echo YWxpY2U6c2VjcmV0 | base64 -d` redonne le mot de passe en une commande. Basic n'est donc acceptable qu'en HTTPS, et on lui préfère les jetons, qui expirent.
+
+### Le jeton Bearer
+**Bearer** (« porteur », RFC 6750) veut dire : celui qui présente ce jeton obtient l'accès, sans autre preuve. Le client obtient d'abord un **jeton d'accès** (access token), en se connectant ou par OAuth 2, puis l'envoie :
+```bash
+curl -s -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' \
+  https://api.exemple.fr/v1/notes
+```
+Un jeton Bearer volé est utilisable par le voleur jusqu'à son expiration : c'est pourquoi les jetons d'accès ont une durée de vie courte (souvent de quelques minutes à une heure).
+
+Si le jeton est absent ou invalide, le serveur répond `401` avec un en-tête `WWW-Authenticate: Bearer`, éventuellement complété par `error="invalid_token"`.
+
+### Les jetons JWT
+Beaucoup de jetons sont des **JWT** (JSON Web Token, RFC 7519). Un JWT a trois parties séparées par des points, chacune en Base64url :
+```text
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9 . eyJzdWIiOiI0MiIsIm5hbWUiOiJMZWEi... . signature
+        en-tête                               charge utile (claims)
+```
+• l'**en-tête** indique l'algorithme de signature : `{"alg":"HS256","typ":"JWT"}` ;
+• la **charge utile** contient des affirmations (claims) : `sub` (sujet, l'utilisateur), `iss` (émetteur), `aud` (destinataire), `exp` (date d'expiration en secondes depuis le 1er janvier 1970), `iat` (date d'émission) ;
+• la **signature** permet au serveur de vérifier que rien n'a été modifié.
+
+Un JWT signé est **lisible par tout le monde** : il est signé, pas chiffré. N'y mets jamais de mot de passe ou de donnée sensible. Côté serveur, on vérifie toujours la signature avec un algorithme fixé à l'avance (jamais celui que propose le jeton, et jamais `none`), puis `exp`, `iss` et `aud`.
+
+### OAuth 2 : déléguer sans donner son mot de passe
+**OAuth 2.0** (RFC 6749) répond à ce problème : une application (par exemple un outil de planning) veut lire ton agenda chez un fournisseur, sans que tu lui donnes ton mot de passe. Quatre rôles :
+• le **propriétaire de la ressource** : toi ;
+• le **client** : l'application qui veut accéder ;
+• le **serveur d'autorisation** : il t'authentifie, te demande ton accord et délivre les jetons ;
+• le **serveur de ressources** : l'API qui accepte les jetons.
+
+Le client reçoit un **jeton d'accès** limité à des **portées** (scopes), par exemple `calendar.read`, et souvent un **jeton de rafraîchissement** (refresh token) qui permet d'obtenir un nouveau jeton d'accès sans redemander l'accord.
+
+Les échanges (grant types) à connaître :
+
+| Échange | Quand | Remarque |
+|---|---|---|
+| code d'autorisation + PKCE | une personne autorise une application (web, mobile, bureau) | le cas général ; PKCE (RFC 7636) empêche le vol du code |
+| identifiants client (client credentials) | un programme appelle une API pour son propre compte, sans personne | script, tâche planifiée, service à service |
+| appareil (device, RFC 8628) | appareil sans clavier pratique (télévision, outil en ligne de commande) | l'utilisateur valide sur un autre écran |
+| jeton de rafraîchissement | renouveler un jeton d'accès expiré | à protéger comme un mot de passe |
+
+Le parcours du **code d'autorisation**, en résumé :
+1. le client redirige ton navigateur vers le serveur d'autorisation, avec son identifiant, les portées demandées et un `code_challenge` (PKCE) ;
+2. tu te connectes chez le fournisseur et tu acceptes ;
+3. le fournisseur redirige vers l'application avec un **code** à usage unique ;
+4. l'application échange ce code, avec le `code_verifier` secret, contre les jetons, par une requête directe au serveur d'autorisation ;
+5. elle appelle l'API avec `Authorization: Bearer <jeton d'accès>`.
+
+Le parcours **client credentials** tient en une requête :
+```bash
+curl -s https://auth.exemple.fr/oauth2/token \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
+  -d grant_type=client_credentials -d scope=inventaire.read
+# {"access_token":"eyJ...","token_type":"Bearer","expires_in":3600}
+```
+
+Deux anciens échanges sont abandonnés par les bonnes pratiques actuelles (RFC 9700, 2025) : l'échange **implicite** (jeton renvoyé directement dans l'URL) et l'échange **mot de passe** (l'application récupère ton mot de passe), qui ne doit plus être utilisé.
+
+Dernière précision : OAuth 2 sert à **autoriser** l'accès à une API. Pour « se connecter avec un compte X » (savoir qui est l'utilisateur), on utilise **OpenID Connect**, une couche construite au-dessus d'OAuth 2 qui ajoute un jeton d'identité.
+
+### À toi de jouer
+Avec httpbin.org (service public de test) :
+1. Appelle `https://httpbin.org/basic-auth/eleve/motdepasse` sans identifiants, puis avec `-u eleve:motdepasse`, puis avec un mauvais mot de passe. Note les trois codes d'état.
+2. Construis à la main l'en-tête Basic pour `eleve:motdepasse` et utilise-le avec `-H` au lieu de `-u`.
+3. Appelle `https://httpbin.org/bearer` sans en-tête, puis avec `-H 'Authorization: Bearer essai123'`. Que renvoie le service ? Quel en-tête de la première réponse t'indiquait quoi faire ?
+4. Décode la charge utile de ce JWT et dis quand il expire : `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsIm5hbWUiOiJMZWEiLCJyb2xlIjoiZWxldmUiLCJleHAiOjE3NjcyMjU2MDB9.signature`. Un élève peut-il changer `"role":"eleve"` en `"role":"admin"` pour devenir administrateur ?
+5. Pour chaque cas, quel échange OAuth 2 choisis-tu : un script nocturne qui synchronise l'inventaire ; une application mobile qui lit l'agenda de l'utilisateur ; un outil en ligne de commande lancé sur un serveur sans navigateur ?
+
+### Correction
+1. Sans identifiants : `401`. Avec les bons : `200` et `{"authenticated": true, "user": "eleve", ...}`. Avec un mauvais mot de passe : `401`.
+2. `printf 'eleve:motdepasse' | base64` donne `ZWxldmU6bW90ZGVwYXNzZQ==`, puis `curl -s -H 'Authorization: Basic ZWxldmU6bW90ZGVwYXNzZQ==' https://httpbin.org/basic-auth/eleve/motdepasse`. Utilise `printf` ou `echo -n` : un `echo` simple ajoute un saut de ligne qui serait encodé avec le reste.
+3. Sans en-tête : `401` et `www-authenticate: Bearer`. Avec le jeton : `200` et `{"authenticated": true, "token": "essai123"}`. httpbin accepte n'importe quel jeton : c'est un service de test, une vraie API vérifierait sa signature ou le chercherait dans sa base.
+4. La partie du milieu se décode avec `echo 'eyJzdWIiOiI0MiIsIm5hbWUiOiJMZWEiLCJyb2xlIjoiZWxldmUiLCJleHAiOjE3NjcyMjU2MDB9' | base64 -d` : `{"sub":"42","name":"Lea","role":"eleve","exp":1767225600}`. `date -u -d @1767225600` (Linux) donne le 1er janvier 2026 à 00:00 UTC : ce jeton est expiré. L'élève peut modifier la charge utile, mais la signature ne correspondra plus : un serveur qui vérifie la signature refuse le jeton (401). Si un serveur ne la vérifie pas, c'est une faille grave.
+5. Script nocturne : identifiants client (client credentials). Application mobile : code d'autorisation avec PKCE. Outil sans navigateur : échange appareil (device), l'utilisateur valide sur son téléphone ou son ordinateur.
+"""
+
+    codeblock "bash" {
+      title: "Garder un jeton hors de l'historique du shell"
+      code: """
+# Lire le jeton sans l'afficher, puis l'utiliser par une variable
+read -rs API_TOKEN && export API_TOKEN
+curl -s -H "Authorization: Bearer $API_TOKEN" https://httpbin.org/bearer
+
+# Décoder la charge utile d'un JWT (lecture seule, ne vérifie rien)
+JWT='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsIm5hbWUiOiJMZWEiLCJyb2xlIjoiZWxldmUiLCJleHAiOjE3NjcyMjU2MDB9.sig'
+echo "$JWT" | cut -d. -f2 | base64 -d 2>/dev/null; echo
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelle est la différence entre authentification et autorisation ?" {
+        - "ce sont deux mots pour la même chose"
+        + "l'authentification établit qui tu es, l'autorisation ce que tu as le droit de faire"
+        - "l'autorisation établit qui tu es, l'authentification ce que tu as le droit de faire"
+        - "l'authentification concerne les API, l'autorisation les sites web"
+        explanation: "On s'authentifie d'abord (preuve d'identité), puis le serveur vérifie les droits (autorisation). Un échec d'authentification donne 401, un refus d'autorisation 403."
+      }
+      question "Pourquoi éviter de passer une clé d’API dans l’URL (?api_key=...) ?" {
+        - "parce que les URL ne peuvent pas contenir de chiffres"
+        + "parce que l'URL est enregistrée dans les journaux et l'historique"
+        - "parce que HTTPS ne chiffre pas la chaîne de requête"
+        - "parce que la clé serait trop longue"
+        explanation: "HTTPS chiffre bien toute l'URL sur le réseau, mais elle est ensuite écrite en clair dans les journaux des serveurs et des proxies, l'historique du navigateur et parfois l'en-tête Referer. Un en-tête n'a pas ces fuites."
+      }
+      question "L’en-tête Authorization: Basic YWxpY2U6c2VjcmV0 protège-t-il le mot de passe ?" {
+        - "oui, il est chiffré en AES"
+        - "oui, il est haché en SHA-256"
+        + "non, c'est un simple encodage Base64 réversible"
+        - "non, car il contient le mot de passe en hexadécimal"
+        explanation: "Base64 se décode en une commande (base64 -d) et donne alice:secret. Basic n'est acceptable qu'à l'intérieur d'une connexion HTTPS."
+      }
+      question "Que signifie le terme Bearer pour un jeton ?" {
+        - "le jeton est lié à l'adresse IP du client"
+        + "quiconque présente le jeton obtient l'accès"
+        - "le jeton est chiffré de bout en bout"
+        - "le jeton ne peut servir qu'une fois"
+        explanation: "Un jeton porteur n'exige aucune autre preuve : un jeton volé est utilisable par le voleur jusqu'à son expiration. D'où les durées de vie courtes et l'obligation de HTTPS (RFC 6750)."
+      }
+      question "Combien de parties séparées par des points compte un JWT signé ?" {
+        - "2"
+        + "3"
+        - "4"
+        - "5"
+        explanation: "En-tête, charge utile, signature, chacune encodée en Base64url. Un JWT chiffré (JWE) a 5 parties, mais c'est une autre forme, moins courante."
+      }
+      question "Pourquoi ne faut-il jamais mettre de mot de passe dans la charge utile d’un JWT signé ?" {
+        - "parce que la charge utile est limitée à 64 caractères"
+        + "parce que la charge utile est lisible par quiconque possède le jeton"
+        - "parce que le serveur ne peut pas lire la charge utile"
+        - "parce que la signature efface la charge utile"
+        explanation: "La signature garantit l'intégrité, pas la confidentialité : la charge utile est seulement encodée en Base64url, et se lit sans aucune clé."
+      }
+      question "Un élève modifie le rôle dans la charge utile de son JWT. Que doit faire un serveur correct ?" {
+        - "accepter le nouveau rôle"
+        + "refuser le jeton car la signature ne correspond plus"
+        - "recalculer la signature et accepter"
+        - "accepter car le champ exp n'a pas changé"
+        explanation: "Toute modification casse la signature. Le serveur vérifie la signature avec un algorithme fixé à l'avance et répond 401 si elle ne correspond pas."
+      }
+      question "Quel échange OAuth 2 convient à un script sans utilisateur qui appelle une API pour son propre compte ?" {
+        - "code d'autorisation"
+        - "implicite"
+        + "identifiants client (client credentials)"
+        - "mot de passe du propriétaire"
+        explanation: "Client credentials échange l'identifiant et le secret du client contre un jeton, sans personne derrière. L'implicite et le mot de passe sont abandonnés par la RFC 9700."
+      }
+      question "À quoi sert PKCE dans le parcours du code d’autorisation ?" {
+        - "à chiffrer le jeton d'accès"
+        + "à empêcher qu'un code d'autorisation intercepté soit échangé par un attaquant"
+        - "à rafraîchir le jeton automatiquement"
+        - "à remplacer HTTPS"
+        explanation: "Le client envoie d'abord un code_challenge dérivé d'un secret, puis prouve qu'il connaît ce secret (code_verifier) lors de l'échange. Un attaquant qui a volé le code ne connaît pas le secret (RFC 7636)."
+      }
+      question "Dans OAuth 2, qui délivre les jetons d’accès ?" {
+        - "le serveur de ressources"
+        + "le serveur d'autorisation"
+        - "le client"
+        - "le navigateur de l'utilisateur"
+        explanation: "Le serveur d'autorisation authentifie l'utilisateur, recueille son accord et délivre les jetons. Le serveur de ressources (l'API) se contente de les vérifier."
+      }
+      question "À quoi sert un jeton de rafraîchissement (refresh token) ?" {
+        - "à accéder directement à l'API"
+        + "à obtenir un nouveau jeton d'accès sans redemander l'accord de l'utilisateur"
+        - "à révoquer tous les jetons"
+        - "à recharger la page de connexion"
+        explanation: "Le jeton d'accès vit peu de temps ; le jeton de rafraîchissement, présenté au serveur d'autorisation, en obtient un nouveau. Il est plus puissant et doit être protégé comme un mot de passe."
+      }
+      question "Que fait OpenID Connect par rapport à OAuth 2 ?" {
+        - "il remplace OAuth 2 par un protocole binaire"
+        + "il ajoute une couche d'identité pour savoir qui est l'utilisateur"
+        - "il supprime les jetons d'accès"
+        - "il chiffre les clés d'API"
+        explanation: "OAuth 2 délègue un accès à une API. OpenID Connect s'appuie dessus et ajoute un jeton d'identité, ce qui permet la connexion avec un compte d'un fournisseur."
+      }
+      question "Pourquoi utiliser printf plutôt que echo pour encoder alice:secret en Base64 ?" {
+        - "echo ne fonctionne pas avec base64"
+        + "echo ajoute un saut de ligne qui serait encodé avec le texte"
+        - "printf chiffre le texte"
+        - "printf est plus rapide"
+        explanation: "echo 'alice:secret' envoie aussi un caractère de fin de ligne ; l'encodage obtenu est différent et le serveur refuse l'authentification. printf ou echo -n n'ajoutent rien."
+      }
+    }
+  }
+
+  module "pagination-erreurs" {
+    title: "Chapitre 6 : pagination, filtres et erreurs"
+    duration: "35min"
+    content: """
+### Pourquoi paginer
+Une collection peut contenir des milliers d'éléments. Tout renvoyer d'un coup surcharge le serveur, le réseau et le client. Une API renvoie donc les résultats par **pages**, et le client demande la suite. Une collection non paginée est même un risque de sécurité : un seul appel peut épuiser les ressources du serveur.
+
+### Les trois styles de pagination
+**1. Décalage et limite (offset / limit)**
+```text
+GET /eleves?offset=40&limit=20     -> éléments 41 à 60
+```
+Simple, permet de sauter à n'importe quelle page. Défauts : lent sur de très grandes tables (la base parcourt les éléments sautés), et si un élément est ajouté ou supprimé pendant que tu parcours, tu peux voir un élément deux fois ou en rater un.
+
+**2. Numéro de page (page / per_page)**
+```text
+GET /eleves?page=3&per_page=20     -> même chose, autre écriture
+```
+Même fonctionnement et mêmes défauts. L'API de GitHub, par exemple, utilise `per_page` (100 au maximum) et `page`.
+
+**3. Curseur (cursor)**
+```text
+GET /eleves?limit=20                    -> 20 éléments + "next_cursor": "MjAyNS0wOS0wMXw0Mg"
+GET /eleves?limit=20&cursor=MjAyNS0wOS0wMXw0Mg
+```
+Le curseur est une valeur opaque qui marque « où tu t'es arrêté ». Le parcours est stable même si des éléments sont ajoutés, et rapide sur de gros volumes. En contrepartie, on ne peut pas sauter directement à la page 50.
+
+### Où trouver la page suivante
+Deux pratiques courantes :
+• dans le **corps**, une enveloppe autour des données :
+```json
+{"data": [ ... ], "next": "/eleves?cursor=MjAy...", "total": 1250}
+```
+• dans l'en-tête **`Link`** (RFC 8288), qui laisse le corps contenir uniquement les données :
+```text
+link: <https://jsonplaceholder.typicode.com/posts?_page=2&_limit=10>; rel="next",
+      <https://jsonplaceholder.typicode.com/posts?_page=10&_limit=10>; rel="last"
+```
+Les valeurs de `rel` : `first`, `prev`, `next`, `last`. Quand il n'y a plus de `rel="next"`, tu es sur la dernière page. Ne reconstruis pas l'URL suivante toi-même : suis celle que donne l'API.
+
+JSONPlaceholder pagine avec `_page` et `_limit`, renvoie un en-tête `Link` et le nombre total dans `x-total-count` (un en-tête courant mais non normalisé).
+
+### Filtrer, trier, choisir les champs
+Ces options passent aussi par la chaîne de requête. Aucune norme ne fixe leurs noms ; voici des conventions répandues :
+• filtre : `?classe=SIO1&statut=actif` ;
+• tri : `?sort=nom` ou `?sort=-date` (le `-` pour l'ordre décroissant) ;
+• champs : `?fields=id,nom` pour alléger la réponse ;
+• recherche : `?q=durand`.
+Côté serveur, chaque paramètre doit être **validé** (liste blanche des champs triables, limite maximale de `limit`) : un `limit=1000000` ou un tri sur un champ non indexé est une attaque par épuisement facile.
+
+### Des erreurs utiles
+Un code d'état ne suffit pas : le client a besoin de savoir **quoi** corriger. La RFC 9457 (Problem Details for HTTP APIs, qui remplace la RFC 7807) propose un format standard, de type `application/problem+json` :
+```json
+{
+  "type": "https://api.exemple.fr/erreurs/donnees-invalides",
+  "title": "Données invalides",
+  "status": 422,
+  "detail": "Le champ date_naissance doit être une date passée.",
+  "instance": "/eleves"
+}
+```
+• `type` : une URI qui identifie la catégorie d'erreur (stable, documentée) ;
+• `title` : un résumé lisible, le même pour toutes les erreurs de ce type ;
+• `status` : le code HTTP, répété pour faciliter les journaux ;
+• `detail` : l'explication propre à ce cas ;
+• `instance` : la requête concernée.
+On peut ajouter des champs, par exemple la liste des champs fautifs.
+
+Règles pour une bonne réponse d'erreur :
+• le **bon code** d'état (pas un `200` avec `"erreur": true` dans le corps) ;
+• un message qui aide le client, mais **aucun détail interne** : ni trace de pile (stack trace), ni requête SQL, ni chemin de fichier, ni version de bibliothèque ; ces informations aident surtout un attaquant ;
+• le même format pour toutes les erreurs de l'API.
+
+### Réagir côté client
+| Code | Réessayer ? | Action |
+|---|---|---|
+| 400, 404, 422 | non | corriger la requête |
+| 401 | après renouvellement du jeton | rafraîchir le jeton, puis une seule nouvelle tentative |
+| 403 | non | demander les droits |
+| 429 | oui, plus tard | attendre la durée de `Retry-After` |
+| 500 | prudence | réessayer une fois si la méthode est idempotente |
+| 502, 503, 504 | oui | attente croissante entre les essais |
+
+L'**attente exponentielle** (exponential backoff) consiste à attendre 1 s, puis 2 s, 4 s, 8 s... avec un nombre maximal d'essais, et en ajoutant un peu de hasard (jitter) pour que des milliers de clients ne reviennent pas tous à la même seconde. On ne réessaie automatiquement que les requêtes **idempotentes**, ou les POST protégés par une clé d'idempotence.
+
+### Versionner l'API
+Changer le format d'une réponse casse les clients existants. On publie donc une nouvelle version, le plus souvent dans le chemin (`/v1/eleves`, `/v2/eleves`), parfois dans un en-tête. Ajouter un champ ne casse en général rien ; supprimer ou renommer un champ, changer un type ou rendre obligatoire un paramètre est un **changement cassant**, qui demande une nouvelle version.
+
+### À toi de jouer
+1. Avec JSONPlaceholder, récupère la page 3 des articles par lots de 10 (`_page`, `_limit`) avec `curl -i`. Lis l'en-tête `link` : quelle est l'URL de la page suivante ? de la dernière ? Que vaut `x-total-count` ?
+2. Toujours avec `_limit=10`, demande la page 10 : l'en-tête `link` contient-il encore `rel="next"` ?
+3. Une API renvoie cette réponse à un POST invalide : `HTTP/1.1 200 OK` et `{"ok": false, "erreur": "SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry 'lea.durand' for key 'login' in /var/www/api/src/Eleve.php:87"}`. Relève tous les problèmes et propose une meilleure réponse.
+4. Un script parcourt `/eleves?offset=0&limit=50`, puis `offset=50`, etc. Pendant le parcours, un élève de la première page est supprimé. Que se passe-t-il ? Quel style de pagination évite ce problème ?
+
+### Correction
+1. `curl -si 'https://jsonplaceholder.typicode.com/posts?_page=3&_limit=10' | grep -iE '^link|^x-total'`. Suivante : `...?_page=4&_limit=10` (`rel="next"`) ; dernière : `...?_page=10&_limit=10` (`rel="last"`) ; `x-total-count: 100`.
+2. Non : sur la dernière page, `link` contient `first`, `prev` et `last`, mais plus de `next`. C'est le signal d'arrêt d'une boucle de pagination.
+3. Problèmes : code `200` pour une erreur ; format d'erreur maison ; fuite d'informations internes (message SQL, nom de table, chemin du fichier, numéro de ligne, technologie). Meilleure réponse : `HTTP/1.1 409 Conflict`, `Content-Type: application/problem+json`, corps `{"type": "https://api.exemple.fr/erreurs/doublon", "title": "Ressource déjà existante", "status": 409, "detail": "Un élève avec cet identifiant de connexion existe déjà."}`. Le message SQL complet va dans les journaux du serveur, pas dans la réponse.
+4. Tous les éléments suivants remontent d'un rang : le premier élément de la deuxième page se retrouve en position 50 et n'est jamais lu. La pagination par curseur (« donne-moi les 50 éléments après l'identifiant 3127 ») ne dépend pas des positions et évite ce saut.
+"""
+
+    codeblock "bash" {
+      title: "Suivre la pagination par l'en-tête Link"
+      code: """
+url='https://jsonplaceholder.typicode.com/posts?_page=1&_limit=25'
+while [ -n "$url" ]; do
+  echo "Lecture de $url"
+  entetes=$(curl -s -D - -o /dev/null "$url")
+  # extrait l'URL marquée rel="next", vide s'il n'y en a pas
+  url=$(printf '%s' "$entetes" | grep -i '^link:' | tr ',' '\n' \
+        | grep 'rel="next"' | sed 's/.*<\(.*\)>.*/\1/')
+done
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Pourquoi une API pagine-t-elle ses collections ?" {
+        - "parce que HTTP limite les réponses à 100 éléments"
+        + "pour limiter la charge du serveur, du réseau et du client"
+        - "pour obliger le client à s'authentifier plusieurs fois"
+        - "parce que JSON ne permet pas les longs tableaux"
+        explanation: "Ni HTTP ni JSON n'imposent de limite. Renvoyer des milliers d'éléments d'un coup coûte cher et permet un épuisement des ressources : la pagination borne chaque réponse."
+      }
+      question "Quel est le principal avantage de la pagination par curseur ?" {
+        - "elle permet de sauter directement à la page 50"
+        + "le parcours reste stable quand des éléments sont ajoutés ou supprimés"
+        - "elle donne toujours le nombre total d'éléments"
+        - "elle n'a pas besoin de paramètre dans l'URL"
+        explanation: "Le curseur marque un point précis (par exemple le dernier identifiant lu) ; les décalages de position n'ont pas d'effet. En revanche, on ne peut pas sauter à une page arbitraire."
+      }
+      question "Dans l’en-tête Link, quelle relation indique la page suivante ?" {
+        - "rel=\"forward\""
+        + "rel=\"next\""
+        - "rel=\"page+1\""
+        - "rel=\"more\""
+        explanation: "Les relations standard sont first, prev, next et last (RFC 8288). L'absence de next signale la dernière page."
+      }
+      question "Un script lit /eleves?offset=0&limit=50 puis offset=50. Entre les deux, un élève de la première page est supprimé. Quel est l’effet ?" {
+        - "le script lit un élément deux fois"
+        + "le script rate un élément"
+        - "le serveur renvoie 409"
+        - "aucun effet"
+        explanation: "Tous les éléments suivants remontent d'une position : celui qui était 51e devient 50e et tombe dans la page déjà lue. Une insertion produirait au contraire un doublon."
+      }
+      question "Quel type de média définit la RFC 9457 pour décrire une erreur d’API ?" {
+        - "application/error+json"
+        + "application/problem+json"
+        - "text/problem"
+        - "application/json-error"
+        explanation: "La RFC 9457 (Problem Details for HTTP APIs) définit application/problem+json, avec les membres type, title, status, detail et instance. Elle remplace la RFC 7807."
+      }
+      question "Une API renvoie 200 avec un champ erreur à true quand une création échoue. Quel est le problème ?" {
+        - "aucun, c'est une pratique standard"
+        + "les clients, proxies et outils de supervision croient à un succès"
+        - "le corps est trop court"
+        - "le JSON est invalide"
+        explanation: "Le code d'état est lu par toute la chaîne : bibliothèques clientes, caches, supervision. Un 200 pour une erreur fausse tout. Il faut le code 4xx ou 5xx adapté, puis le détail dans le corps."
+      }
+      question "Que ne doit jamais contenir une réponse d’erreur envoyée au client ?" {
+        - "un code d'état"
+        - "une URI de type d'erreur"
+        + "une trace de pile ou une requête SQL"
+        - "un message lisible"
+        explanation: "Les détails internes (trace de pile, SQL, chemins, versions) renseignent un attaquant sans aider l'utilisateur. Ils vont dans les journaux du serveur."
+      }
+      question "Ton client reçoit 429 avec Retry-After: 30. Que fait-il ?" {
+        + "il attend 30 secondes avant de réessayer"
+        - "il réessaie immédiatement 30 fois"
+        - "il abandonne définitivement"
+        - "il renouvelle son jeton"
+        explanation: "Retry-After indique combien de secondes attendre (ou une date). Réessayer tout de suite aggrave la situation et prolonge souvent le blocage."
+      }
+      question "Quel code d’erreur ne justifie pas de nouvelle tentative automatique ?" {
+        - "503"
+        - "429"
+        + "422"
+        - "504"
+        explanation: "422 indique des données invalides : la même requête échouera toujours. 503, 504 et 429 signalent des situations temporaires."
+      }
+      question "Pourquoi ajouter du hasard (jitter) à l’attente exponentielle ?" {
+        - "pour rendre les requêtes plus difficiles à intercepter"
+        + "pour éviter que tous les clients réessaient au même instant"
+        - "pour contourner la limitation de débit"
+        - "pour réduire la taille des réponses"
+        explanation: "Après une panne, des milliers de clients qui attendent exactement 1, 2, 4 s reviennent ensemble et refont tomber le serveur. Un délai un peu aléatoire étale la charge."
+      }
+      question "Lequel de ces changements est cassant pour les clients d’une API ?" {
+        - "ajouter un champ facultatif dans la réponse"
+        + "renommer le champ nom en nom_famille"
+        - "ajouter une nouvelle URL /v1/salles"
+        - "accepter un nouveau paramètre de filtre facultatif"
+        explanation: "Un client qui lit nom ne trouve plus rien après le renommage. Ajouter un champ, une URL ou un paramètre facultatif ne gêne pas les clients existants."
+      }
+      question "Pourquoi le serveur doit-il fixer une valeur maximale pour le paramètre limit ?" {
+        - "parce que JSON ne gère pas les grands nombres"
+        + "pour empêcher qu'une seule requête demande des millions d'éléments"
+        - "pour que le tri fonctionne"
+        - "parce que HTTP/2 l'exige"
+        explanation: "Sans plafond, limit=1000000 suffit à saturer la base et la mémoire du serveur. C'est l'un des risques du Top 10 API de l'OWASP (consommation de ressources sans restriction)."
+      }
+      question "Comment indique-t-on souvent un tri décroissant par date dans une API ?" {
+        - "GET /articles/date/desc"
+        + "GET /articles?sort=-date"
+        - "DELETE /articles?sort=date"
+        - "GET /articles avec l'en-tête Sort: date"
+        explanation: "Le tri passe par la chaîne de requête ; le signe - devant le champ est une convention répandue pour l'ordre décroissant. Aucune norme n'impose ce nom : la documentation de l'API fait foi."
+      }
+    }
+  }
+
+  module "concevoir-documenter" {
+    title: "Chapitre 7 : concevoir, coder et documenter une petite API"
+    duration: "40min"
+    content: """
+### Concevoir avant de coder
+Une API se dessine sur papier avant d'écrire une ligne de code. Prends un besoin simple : le lycée prête des ordinateurs portables, des vidéoprojecteurs et des appareils photo aux classes. Quatre questions suffisent pour la première version :
+1. **Quelles ressources ?** Ici, le matériel (`materiels`) et, plus tard, les prêts (`prets`).
+2. **Quelles URL ?** Des noms au pluriel, une collection et un élément : `/v1/materiels` et `/v1/materiels/{id}`.
+3. **Quels verbes ?** Ceux dont on a vraiment besoin, pas plus.
+4. **Quels codes et quels formats ?** JSON en entrée et en sortie, des codes d'état précis, un format d'erreur unique.
+
+Le résultat tient dans un tableau :
+
+| Méthode | URL | Effet | Succès | Erreurs prévues |
+|---|---|---|---|---|
+| GET | `/v1/materiels?limit=20&offset=0` | lister (paginé) | `200` | `422` paramètre invalide |
+| POST | `/v1/materiels` | créer | `201` + `Location` | `422` données invalides |
+| GET | `/v1/materiels/{id}` | lire un élément | `200` | `404` |
+| DELETE | `/v1/materiels/{id}` | supprimer | `204` sans corps | `404` |
+
+Ce tableau est déjà un **contrat** : le client et le serveur peuvent être écrits en parallèle à partir de lui.
+
+### Coder l'API avec FastAPI
+FastAPI est un cadriciel (framework) Python : tu écris des fonctions, il gère HTTP, la validation des données et la documentation. Installation dans un environnement virtuel :
+```bash
+python3 -m venv .venv
+. .venv/bin/activate              # Windows : .venv\Scripts\activate
+pip install "fastapi[standard]"
+```
+Les données attendues se décrivent avec des **modèles Pydantic** : une classe dont chaque attribut a un type et des contraintes. Si le client envoie un corps qui ne respecte pas le modèle (champ manquant, chaîne vide, mauvais type), FastAPI refuse la requête avec **422** et la liste des champs fautifs, avant même d'appeler ta fonction.
+
+Points à remarquer dans le code de ce chapitre :
+• `status_code=201` sur le POST : par défaut FastAPI répond `200`, c'est à toi de choisir le bon code ;
+• `Query(20, ge=1, le=100)` : `limit` vaut 20 par défaut et est **plafonné** à 100 (le chapitre 6 explique pourquoi) ;
+• `HTTPException(status_code=404, ...)` arrête le traitement et renvoie l'erreur ;
+• le chemin commence par `/v1` : la version est prévue dès le départ.
+
+Lancement en mode développement (rechargement automatique à chaque modification) :
+```bash
+fastapi dev api.py
+```
+Le serveur écoute sur `http://127.0.0.1:8000`, uniquement sur la machine locale. Pour un vrai déploiement, la documentation de FastAPI recommande `fastapi run` derrière un serveur HTTPS.
+
+### Tester avec curl
+```bash
+curl -i -X POST http://127.0.0.1:8000/v1/materiels \
+     -H 'Content-Type: application/json' \
+     -d '{"nom": "Portable 12", "categorie": "portable"}'
+```
+Réponse attendue : `HTTP/1.1 201 Created`, un en-tête `location: /v1/materiels/1` et le corps `{"nom":"Portable 12","categorie":"portable","id":1,"disponible":true}`.
+
+### OpenAPI : la description standard d'une API
+**OpenAPI** est un format de description d'API HTTP, maintenu par l'OpenAPI Initiative (Linux Foundation). Un document OpenAPI, en JSON ou en YAML, décrit :
+• `openapi` : la version du format (3.1.0, 3.2.0...) ;
+• `info` : titre, version de l'API, description ;
+• `servers` : l'adresse de base ;
+• `paths` : chaque URL, chaque méthode, les paramètres, le corps attendu et les réponses possibles avec leurs codes ;
+• `components` : les éléments réutilisables, en particulier les **schémas** de données (`schemas`, compatibles JSON Schema depuis la version 3.1) et les **méthodes d'authentification** (`securitySchemes` : clé d'API, Bearer, OAuth 2).
+
+La version 3.1 a aligné les schémas sur JSON Schema 2020-12 ; la version 3.2.0, publiée en septembre 2025, reste compatible avec la 3.1. Swagger était le nom de la spécification jusqu'à la version 2.0 ; c'est aujourd'hui le nom d'outils qui l'utilisent (Swagger UI, Swagger Editor).
+
+À quoi sert ce document :
+• **documentation** lisible, générée automatiquement (Swagger UI, ReDoc) ;
+• **tests** : on peut envoyer des requêtes depuis la page de documentation ;
+• **génération de code** : clients et squelettes de serveur dans de nombreux langages ;
+• **inventaire** : savoir exactement quelles routes existent, ce qui est aussi une exigence de sécurité (chapitre 9).
+
+### Deux façons de travailler
+• **Code d'abord** (code-first) : on écrit le code, l'outil produit le document. C'est le cas de FastAPI, qui sert trois adresses : `/docs` (Swagger UI), `/redoc` (ReDoc) et `/openapi.json` (le document brut, en OpenAPI 3.1.0).
+• **Contrat d'abord** (design-first ou contract-first) : on écrit le document OpenAPI, on le fait valider par l'équipe et par ceux qui écriront les clients, puis on code. Plus lent au début, mais les erreurs de conception se corrigent avant d'exister.
+
+### À toi de jouer
+1. Crée `api.py` avec le code de ce chapitre, lance `fastapi dev api.py`, puis crée trois matériels avec curl.
+2. Envoie un POST avec `{"nom": "", "categorie": "portable"}`. Quel code reçois-tu ? Que contient le corps ?
+3. Demande `GET /v1/materiels?limit=500`. Que se passe-t-il, et pourquoi est-ce voulu ?
+4. Supprime le matériel 1 deux fois de suite. Quels codes obtiens-tu ? DELETE est-il idempotent ?
+5. Ouvre `http://127.0.0.1:8000/docs`, puis `/openapi.json`. Retrouve dans le document le schéma `MaterielIn` et la contrainte sur `nom`.
+6. Ajoute au tableau de conception une route pour modifier la catégorie d'un matériel. Quelle méthode, quelle URL, quels codes ?
+
+### Correction
+1. Trois POST qui répondent chacun `201` avec un `location` différent : `/v1/materiels/1`, `/2`, `/3`.
+2. `422 Unprocessable Content`. Le corps contient une liste `detail` ; chaque élément donne le type d'erreur (`string_too_short`), l'emplacement (`["body", "nom"]`) et un message. Ta fonction n'a jamais été appelée.
+3. `422` encore : `limit` dépasse le maximum de 100 (`le=100`), l'erreur est de type `less_than_equal`. C'est une protection : personne ne peut demander un million d'éléments en une requête.
+4. Premier DELETE : `204` sans corps. Second : `404`, la ressource n'existe plus. DELETE reste idempotent : l'**état du serveur** est le même après une ou deux suppressions ; seul le code renvoyé diffère, ce que la RFC 9110 autorise.
+5. Dans `/openapi.json`, `components.schemas.MaterielIn.properties.nom` contient `"minLength": 1` et `"maxLength": 80`. Le document commence par `"openapi": "3.1.0"`.
+6. `PATCH /v1/materiels/{id}` avec un corps partiel `{"categorie": "tablette"}` ; succès `200` avec la ressource modifiée ; erreurs `404` (inconnu) et `422` (données invalides). `PUT` conviendrait si le client renvoie la ressource complète.
+"""
+
+    codeblock "python" {
+      title: "api.py : une petite API de prêt de matériel avec FastAPI"
+      code: """
+from fastapi import FastAPI, HTTPException, Query, Response
+from pydantic import BaseModel, Field
+
+app = FastAPI(title="Prêt de matériel du lycée", version="1.0.0")
+
+
+class MaterielIn(BaseModel):
+    nom: str = Field(min_length=1, max_length=80)
+    categorie: str = Field(min_length=1, max_length=40)
+
+
+class Materiel(MaterielIn):
+    id: int
+    disponible: bool = True
+
+
+stock: dict[int, Materiel] = {}   # en mémoire : tout est perdu à l'arrêt
+compteur = 0
+
+
+@app.get("/v1/materiels")
+def lister(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0)) -> list[Materiel]:
+    tous = sorted(stock.values(), key=lambda m: m.id)
+    return tous[offset:offset + limit]
+
+
+@app.post("/v1/materiels", status_code=201)
+def creer(donnees: MaterielIn, response: Response) -> Materiel:
+    global compteur
+    compteur += 1
+    m = Materiel(id=compteur, **donnees.model_dump())
+    stock[m.id] = m
+    response.headers["Location"] = f"/v1/materiels/{m.id}"
+    return m
+
+
+@app.get("/v1/materiels/{materiel_id}")
+def lire(materiel_id: int) -> Materiel:
+    if materiel_id not in stock:
+        raise HTTPException(status_code=404, detail="Matériel introuvable")
+    return stock[materiel_id]
+
+
+@app.delete("/v1/materiels/{materiel_id}", status_code=204)
+def supprimer(materiel_id: int) -> None:
+    if stock.pop(materiel_id, None) is None:
+        raise HTTPException(status_code=404, detail="Matériel introuvable")
+"""
+    }
+
+    codeblock "yaml" {
+      title: "Extrait d'un document OpenAPI écrit à la main (contrat d'abord)"
+      code: """
+openapi: 3.1.0
+info:
+  title: Prêt de matériel du lycée
+  version: 1.0.0
+servers:
+  - url: https://api.lycee.example/v1
+paths:
+  /materiels/{id}:
+    get:
+      summary: Lire un matériel
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Le matériel demandé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Materiel"
+        "404":
+          description: Matériel introuvable
+      security:
+        - cleApi: []
+components:
+  schemas:
+    Materiel:
+      type: object
+      required: [id, nom, categorie]
+      properties:
+        id: {type: integer}
+        nom: {type: string, minLength: 1, maxLength: 80}
+        categorie: {type: string}
+        disponible: {type: boolean}
+  securitySchemes:
+    cleApi:
+      type: apiKey
+      in: header
+      name: X-API-Key
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Quelle URL respecte le mieux les conventions REST pour lire le matériel numéro 7 ?" {
+        - "GET /v1/getMateriel?id=7"
+        + "GET /v1/materiels/7"
+        - "POST /v1/materiels/lire/7"
+        - "GET /v1/materiel-7.json"
+        explanation: "L’URL désigne la ressource (un nom au pluriel puis l’identifiant) et la méthode GET dit l’action. Mettre le verbe dans l’URL (getMateriel, lire) mélange les deux rôles."
+      }
+      question "Ton POST de création répond 200 au lieu de 201 avec FastAPI. Pourquoi ?" {
+        - "FastAPI ne sait pas renvoyer 201"
+        + "le code par défaut est 200, il faut indiquer status_code=201 dans le décorateur"
+        - "201 est réservé aux requêtes PUT"
+        - "le client a oublié l’en-tête Accept"
+        explanation: "FastAPI répond 200 par défaut pour toutes les méthodes. Le code de création 201 Created se choisit avec status_code=201, idéalement accompagné d’un en-tête Location vers la nouvelle ressource."
+      }
+      question "Le client envoie un corps où le champ nom est une chaîne vide, alors que le modèle impose min_length=1. Que renvoie FastAPI ?" {
+        - "200, la chaîne vide est acceptée"
+        - "400 avec une page HTML"
+        + "422 avec la liste des champs invalides"
+        - "500, car la fonction plante"
+        explanation: "La validation Pydantic a lieu avant l’appel de ta fonction. En cas d’échec, FastAPI répond 422 avec un corps JSON detail qui indique pour chaque erreur son type, son emplacement et un message."
+      }
+      question "Pourquoi écrire Query(20, ge=1, le=100) pour le paramètre limit ?" {
+        - "pour trier les résultats de 1 à 100"
+        + "pour fixer une valeur par défaut et refuser les valeurs hors de 1 à 100"
+        - "pour que la réponse contienne toujours 100 éléments"
+        - "pour chiffrer le paramètre dans l’URL"
+        explanation: "ge veut dire supérieur ou égal, le inférieur ou égal. Le plafond empêche qu’une seule requête demande un nombre énorme d’éléments ; une valeur hors limites donne 422."
+      }
+      question "À quelle adresse FastAPI sert-il par défaut la documentation interactive Swagger UI ?" {
+        - "/swagger"
+        + "/docs"
+        - "/api"
+        - "/help"
+        explanation: "FastAPI sert /docs (Swagger UI), /redoc (ReDoc) et /openapi.json (le document OpenAPI brut). Ces trois adresses sont générées à partir du code."
+      }
+      question "Dans un document OpenAPI, où décrit-on les schémas de données réutilisables ?" {
+        - "dans info"
+        - "dans servers"
+        + "dans components, sous schemas"
+        - "dans l’en-tête Content-Type"
+        explanation: "components regroupe les éléments réutilisables : schemas pour les données, securitySchemes pour l’authentification, parameters, responses. On y fait référence avec $ref."
+      }
+      question "Quelle est la relation entre Swagger et OpenAPI aujourd’hui ?" {
+        - "ce sont deux formats concurrents incompatibles"
+        + "Swagger était le nom de la spécification jusqu’à la version 2.0 ; c’est maintenant le nom d’outils qui utilisent OpenAPI"
+        - "OpenAPI est un outil graphique et Swagger un format de fichier"
+        - "Swagger est la version payante d’OpenAPI"
+        explanation: "La spécification Swagger 2.0 a été renommée OpenAPI à partir de la version 3.0. Swagger UI ou Swagger Editor sont des outils qui affichent ou modifient des documents OpenAPI."
+      }
+      question "Que signifie travailler en « contrat d’abord » (design-first) ?" {
+        - "on code le serveur puis on génère la documentation"
+        + "on écrit et on fait valider le document OpenAPI avant de coder"
+        - "on signe un contrat avec chaque client de l’API"
+        - "on publie l’API sans documentation"
+        explanation: "En contrat d’abord, le document OpenAPI est la référence : clients et serveur sont écrits à partir de lui. FastAPI fonctionne à l’inverse, en code d’abord, en produisant le document depuis le code."
+      }
+      question "Un DELETE sur /v1/materiels/1 répond 204, puis 404 la seconde fois. DELETE est-il encore idempotent ?" {
+        + "oui, l’état du serveur est le même après une ou deux suppressions"
+        - "non, car les deux codes sont différents"
+        - "non, DELETE n’est jamais idempotent"
+        - "oui, mais seulement si la réponse a un corps"
+        explanation: "L’idempotence porte sur l’effet sur le serveur, pas sur la réponse. Après le premier appel la ressource n’existe plus, et le second ne change rien. Un 404 au second appel est normal."
+      }
+      question "Quelle propriété de securitySchemes décrit une clé d’API envoyée dans l’en-tête X-API-Key ?" {
+        - "type: http, scheme: basic"
+        + "type: apiKey, in: header, name: X-API-Key"
+        - "type: oauth2, flows: password"
+        - "type: header, value: X-API-Key"
+        explanation: "OpenAPI décrit une clé d’API avec type apiKey, l’emplacement (in: header, query ou cookie) et le nom du paramètre. Le type http sert à Basic et Bearer, oauth2 aux flux OAuth 2."
+      }
+      question "Pourquoi le chemin commence-t-il par /v1 dès la première version de l’API ?" {
+        - "parce que FastAPI l’exige"
+        - "pour indiquer la version de HTTP"
+        + "pour pouvoir publier plus tard une /v2 sans casser les clients existants"
+        - "pour améliorer les performances"
+        explanation: "Prévoir la version dès le départ ne coûte rien. Le jour où un changement cassant est nécessaire, /v2 cohabite avec /v1 le temps que les clients migrent."
+      }
+      question "Le serveur lancé par fastapi dev api.py est-il joignable depuis un autre ordinateur du réseau ?" {
+        - "oui, il écoute sur toutes les interfaces"
+        + "non, il écoute par défaut sur 127.0.0.1, la machine locale seulement"
+        - "oui, mais seulement en HTTPS"
+        - "non, il faut d’abord générer le document OpenAPI"
+        explanation: "En mode développement, le serveur écoute sur 127.0.0.1:8000. Exposer une API de développement sur le réseau, sans HTTPS ni authentification, serait une mauvaise idée."
+      }
+    }
+  }
+
+  module "client-python" {
+    title: "Chapitre 8 : appeler une API en Python avec requests"
+    duration: "35min"
+    content: """
+### Pourquoi passer de curl à Python
+curl est idéal pour tester à la main. Dès qu'il faut enchaîner des appels, parcourir des pages, transformer les données ou gérer les erreurs, un script Python est plus lisible et plus fiable. La bibliothèque **requests** est la plus utilisée pour cela ; elle s'installe avec `pip install requests` (dans un environnement virtuel).
+
+### Une requête GET
+```python
+import requests
+
+r = requests.get("https://jsonplaceholder.typicode.com/posts",
+                 params={"userId": 1}, timeout=10)
+print(r.status_code)              # 200
+print(r.headers["Content-Type"])  # application/json; charset=utf-8
+articles = r.json()               # liste de dictionnaires Python
+print(len(articles), articles[0]["title"])
+```
+• `params` construit la chaîne de requête et encode les caractères spéciaux à ta place (`?userId=1`) ;
+• `r.json()` transforme le corps JSON en objets Python (dict, list, str, int, bool, None) ; si le corps n'est pas du JSON, une exception est levée ;
+• `r.headers` est un dictionnaire **insensible à la casse** : `r.headers["content-type"]` marche aussi.
+
+### Envoyer des données
+```python
+r = requests.post("https://jsonplaceholder.typicode.com/posts",
+                  json={"title": "Essai", "body": "Bonjour", "userId": 1}, timeout=10)
+print(r.status_code, r.json()["id"])   # 201 101
+```
+L'argument `json=` sérialise le dictionnaire **et** ajoute `Content-Type: application/json`. L'argument `data=` envoie un formulaire (`application/x-www-form-urlencoded`) : la confusion entre les deux est une erreur classique, le serveur reçoit alors un corps qu'il ne comprend pas.
+
+### Les trois règles d'un client robuste
+**1. Toujours un délai maximal (timeout).** Par défaut, requests **n'abandonne jamais** : si le serveur ne répond pas, ton script reste bloqué indéfiniment. Indique `timeout=10`, ou un couple `timeout=(3.05, 27)` : 3,05 s pour établir la connexion, 27 s d'attente entre deux morceaux de réponse.
+
+**2. Toujours vérifier le code.** requests ne lève **pas** d'exception pour un `404` ou un `500` : `r.json()` lirait le corps d'erreur comme si de rien n'était. `r.raise_for_status()` lève `requests.HTTPError` pour tout code 4xx ou 5xx.
+```python
+try:
+    r = requests.get(url, timeout=10)
+    r.raise_for_status()
+except requests.Timeout:
+    print("Le serveur n'a pas répondu à temps")
+except requests.ConnectionError:
+    print("Connexion impossible (DNS, réseau, serveur arrêté)")
+except requests.HTTPError as e:
+    print("Erreur HTTP", e.response.status_code)
+```
+
+**3. Réessayer intelligemment.** Pour les erreurs temporaires (429, 502, 503, 504), on réessaie avec une attente croissante, et seulement pour les méthodes idempotentes. requests le fait avec un adaptateur et la classe `Retry` de urllib3 (voir le bloc de code) : `backoff_factor=1` donne une attente qui double entre les essais, et `Retry` respecte par défaut l'en-tête `Retry-After` d'une réponse 429 ou 503.
+
+### La session : réutiliser la connexion
+Un objet `requests.Session()` garde la connexion TCP (et TLS) ouverte entre deux requêtes vers le même serveur, ce qui évite de refaire la poignée de main à chaque appel. Il permet aussi de fixer une fois pour toutes des en-têtes communs (`Accept`, `Authorization`) et la stratégie de nouvelles tentatives.
+
+### Suivre la pagination
+requests découpe pour toi l'en-tête `Link` (chapitre 6) dans `r.links` : `r.links["next"]["url"]` donne l'URL de la page suivante. Quand la clé `next` est absente, tu es sur la dernière page.
+
+### S'authentifier sans écrire le secret dans le code
+```python
+import os
+jeton = os.environ["API_TOKEN"]          # KeyError claire si la variable manque
+session.headers["Authorization"] = f"Bearer {jeton}"
+```
+La variable se définit dans le terminal (`export API_TOKEN=...` sous Linux, `$env:API_TOKEN="..."` dans PowerShell) ou dans un fichier `.env` **exclu de Git**. Un secret écrit en dur dans un script finit tôt ou tard dans un dépôt, une capture d'écran ou un message.
+
+Ne désactive jamais la vérification du certificat avec `verify=False` pour « faire marcher » une connexion HTTPS : tu acceptes alors n'importe quel serveur, y compris un attaquant placé au milieu. La documentation de requests le dit explicitement.
+
+### À toi de jouer
+1. Écris un script qui récupère les 100 articles de JSONPlaceholder par pages de 25 en suivant `r.links`, puis affiche le nombre total et le nombre d'articles par `userId`.
+2. Appelle `https://jsonplaceholder.typicode.com/posts/9999` sans `raise_for_status()`, puis avec. Qu'observes-tu ?
+3. Appelle `https://httpbin.org/bearer` sans en-tête, puis avec un jeton lu dans la variable d'environnement `API_TOKEN`. Note les codes et l'en-tête `WWW-Authenticate` de la première réponse.
+4. Que se passe-t-il si tu appelles `https://httpbin.org/delay/10` avec `timeout=3` ?
+
+### Correction
+1. Le script du bloc de code ci-dessous affiche `100 articles` ; avec `collections.Counter(a["userId"] for a in articles)` tu obtiens 10 articles pour chacun des 10 utilisateurs. La boucle s'arrête seule quand `r.links` ne contient plus `next`.
+2. Sans vérification, `r.status_code` vaut `404` et `r.json()` renvoie `{}` : un script naïf continuerait avec un dictionnaire vide. Avec `raise_for_status()`, une `requests.HTTPError` est levée et l'erreur est visible.
+3. Sans en-tête : `401` et `WWW-Authenticate: Bearer`, qui indique le schéma attendu. Avec `headers={"Authorization": f"Bearer {os.environ['API_TOKEN']}"}` : `200` et un corps `{"authenticated": true, "token": "..."}`. httpbin accepte n'importe quel jeton : c'est un service de test.
+4. Au bout d'environ 3 secondes, requests lève `requests.exceptions.ReadTimeout` (une sous-classe de `requests.Timeout`). Sans `timeout`, le script attendrait les 10 secondes ; face à un serveur bloqué, il attendrait sans fin.
+"""
+
+    codeblock "python" {
+      title: "Client robuste : session, délais, nouvelles tentatives et pagination"
+      code: """
+import collections
+
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
+
+BASE = "https://jsonplaceholder.typicode.com"
+
+session = requests.Session()
+session.headers.update({"Accept": "application/json"})
+reessais = Retry(total=4, backoff_factor=1,
+                 status_forcelist=[429, 502, 503, 504],
+                 allowed_methods={"GET"})          # seulement une méthode idempotente
+session.mount("https://", HTTPAdapter(max_retries=reessais))
+
+
+def tous_les_articles():
+    url = f"{BASE}/posts"
+    params = {"_page": 1, "_limit": 25}
+    while url:
+        r = session.get(url, params=params, timeout=(3.05, 10))
+        r.raise_for_status()
+        yield from r.json()
+        url = r.links.get("next", {}).get("url")  # None sur la dernière page
+        params = None                             # l'URL suivante contient déjà ses paramètres
+
+
+articles = list(tous_les_articles())
+print(len(articles), "articles")
+print(collections.Counter(a["userId"] for a in articles))
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Que fait requests par défaut si le serveur ne répond jamais ?" {
+        - "il abandonne après 30 secondes"
+        - "il réessaie trois fois puis abandonne"
+        + "il attend indéfiniment, faute de délai indiqué"
+        - "il lève une exception HTTPError"
+        explanation: "La documentation de requests précise qu’aucun délai n’est appliqué par défaut. Il faut toujours passer timeout, sinon un script peut rester bloqué sans fin."
+      }
+      question "Une requête GET renvoie 404. Que fait requests sans appel à raise_for_status() ?" {
+        - "il lève une exception HTTPError"
+        + "rien de particulier : la réponse est renvoyée et le script continue"
+        - "il réessaie automatiquement"
+        - "il affiche un avertissement et s’arrête"
+        explanation: "requests ne considère pas un code 4xx ou 5xx comme une exception. C’est raise_for_status() qui lève HTTPError ; sans lui, le script peut traiter un corps d’erreur comme une donnée valide."
+      }
+      question "Quelle est la différence entre json= et data= dans requests.post ?" {
+        + "json= sérialise en JSON et ajoute Content-Type: application/json ; data= envoie un formulaire"
+        - "aucune, ce sont deux noms pour le même argument"
+        - "json= envoie un fichier, data= envoie du texte"
+        - "data= chiffre le corps, json= ne le chiffre pas"
+        explanation: "Avec un dictionnaire, data= produit un corps application/x-www-form-urlencoded. Une API JSON qui reçoit ce format répond souvent 415 ou 422."
+      }
+      question "Que signifie timeout=(3.05, 27) ?" {
+        - "3,05 minutes au total, 27 essais au maximum"
+        + "3,05 s pour établir la connexion, 27 s d’attente pour la réponse"
+        - "27 s pour la connexion, 3,05 s pour la réponse"
+        - "un délai aléatoire entre 3,05 et 27 s"
+        explanation: "Le premier nombre est le délai de connexion, le second le délai de lecture (le temps maximal entre deux morceaux reçus). Un seul nombre s’applique aux deux."
+      }
+      question "Quel est l’intérêt principal de requests.Session() ?" {
+        - "chiffrer les requêtes"
+        + "réutiliser la connexion et partager en-têtes et réglages entre les requêtes"
+        - "contourner la limitation de débit"
+        - "rendre les requêtes asynchrones"
+        explanation: "La session garde un groupe de connexions ouvertes (keep-alive) et conserve en-têtes, cookies et adaptateurs. Les appels successifs au même serveur sont plus rapides."
+      }
+      question "Pourquoi limiter les nouvelles tentatives automatiques à allowed_methods={GET} ?" {
+        - "parce que requests ne sait pas réessayer un POST"
+        + "parce qu’un POST rejoué peut créer une seconde ressource"
+        - "parce que GET est plus rapide"
+        - "parce que les serveurs refusent toujours un POST répété"
+        explanation: "Réessayer n’est sûr que pour une méthode idempotente. Un POST dont la réponse s’est perdue a peut-être été exécuté : le rejouer peut créer un doublon, sauf clé d’idempotence."
+      }
+      question "Comment obtiens-tu l’URL de la page suivante annoncée par l’en-tête Link ?" {
+        - "r.headers[next]"
+        + "r.links[next][url], en vérifiant que la clé next existe"
+        - "r.json()[next]"
+        - "r.url + 1"
+        explanation: "requests découpe l’en-tête Link dans le dictionnaire r.links. L’absence de next indique la dernière page ; r.links.get(next) évite une KeyError."
+      }
+      question "Quelle façon de fournir un jeton à un script est la plus sûre ?" {
+        - "l’écrire dans une constante en haut du script"
+        - "le passer dans l’URL avec ?token="
+        + "le lire dans une variable d’environnement définie hors du dépôt"
+        - "le mettre en commentaire pour ne pas l’oublier"
+        explanation: "Un secret écrit dans le code finit dans Git et dans les copies du script. Dans l’URL, il apparaît dans les journaux des serveurs et des proxys. La variable d’environnement (ou un gestionnaire de secrets) le garde hors du code."
+      }
+      question "Un collègue ajoute verify=False pour corriger une erreur de certificat. Quel est le risque ?" {
+        - "aucun, la connexion reste chiffrée et authentifiée"
+        + "le script accepte n’importe quel certificat, donc un attaquant placé au milieu peut lire et modifier les échanges"
+        - "les requêtes deviennent plus lentes"
+        - "le serveur refuse la connexion"
+        explanation: "Sans vérification, le chiffrement ne sert plus à rien car on ne sait pas à qui on parle. Il faut corriger la cause : date de la machine, autorité de certification manquante, mauvais nom d’hôte."
+      }
+      question "Ton script appelle un serveur qui met 10 secondes à répondre, avec timeout=3. Que se passe-t-il ?" {
+        - "le script attend 10 secondes"
+        + "requests lève une exception ReadTimeout après environ 3 secondes"
+        - "requests renvoie une réponse 408"
+        - "requests renvoie None"
+        explanation: "Le délai de lecture est dépassé : requests lève requests.exceptions.ReadTimeout, sous-classe de requests.Timeout. Aucune réponse HTTP n’est fabriquée."
+      }
+      question "Quelle exception requests lève-t-il si le nom de domaine ne se résout pas ?" {
+        - "requests.HTTPError"
+        - "requests.Timeout"
+        + "requests.ConnectionError"
+        - "json.JSONDecodeError"
+        explanation: "Une erreur DNS, un refus de connexion ou un réseau coupé donnent requests.ConnectionError. HTTPError n’existe qu’après une vraie réponse HTTP d’erreur."
+      }
+      question "r.json() lève une exception sur une réponse de 200. Quelle est la cause la plus probable ?" {
+        - "le code 200 interdit d’avoir un corps"
+        + "le corps n’est pas du JSON, par exemple une page HTML d’erreur ou de connexion"
+        - "la session a expiré côté client"
+        - "il manque l’argument json= dans la requête"
+        explanation: "Un proxy, une page de maintenance ou une page de connexion renvoient souvent du HTML. Vérifie le Content-Type et le début de r.text avant d’accuser l’API."
+      }
+    }
+  }
+
+  module "securite" {
+    title: "Chapitre 9 : sécuriser une API"
+    duration: "40min"
+    content: """
+### HTTPS partout
+Sans TLS, tout ce qui circule (jetons, clés d'API, données personnelles) se lit et se modifie sur le trajet : Wi-Fi public, réseau du lycée, fournisseur d'accès. Pour une API, la règle est simple : **HTTPS uniquement**, y compris sur le réseau interne.
+• **Versions** : TLS 1.2 et TLS 1.3. TLS 1.0 et 1.1 sont officiellement abandonnés (RFC 8996) ; l'ANSSI recommande TLS 1.3 et accepte TLS 1.2 avec des suites de chiffrement robustes.
+• **Pas de redirection silencieuse** : un navigateur suit volontiers une redirection de `http://` vers `https://`, mais pour une API c'est trop tard, la requête et son jeton sont déjà partis en clair. Une API devrait refuser `http://` plutôt que rediriger.
+• **HSTS** (RFC 6797) : l'en-tête `Strict-Transport-Security: max-age=31536000; includeSubDomains` demande au navigateur de n'utiliser que HTTPS pour ce domaine pendant un an.
+• **Côté client** : ne désactive jamais la vérification du certificat (`curl -k`, `verify=False`), sauf dans un laboratoire isolé et en le sachant.
+
+### Limiter le débit
+Sans limite, un seul client peut épuiser le serveur, deviner des mots de passe à grande vitesse ou aspirer toutes les données. La **limitation de débit** (rate limiting) fixe un quota par client (par clé d'API, par compte, à défaut par adresse IP) : par exemple 100 requêtes par minute.
+• au-delà, le serveur répond **`429 Too Many Requests`** (RFC 6585) avec **`Retry-After`** ;
+• un algorithme courant est le **seau à jetons** (token bucket) : le seau se remplit à vitesse constante, chaque requête consomme un jeton, et une requête sans jeton disponible est refusée ; il tolère de petites rafales tout en limitant la moyenne ;
+• beaucoup d'API annoncent le quota restant dans des en-têtes, souvent `X-RateLimit-Limit`, `X-RateLimit-Remaining` et `X-RateLimit-Reset` (GitHub, par exemple) ; ce ne sont pas des en-têtes normalisés, un format standard est encore en cours d'écriture à l'IETF ;
+• les routes sensibles ont des limites plus basses : connexion, réinitialisation de mot de passe, envoi de SMS ou de courriels.
+La limitation se fait souvent devant l'application, dans le proxy inverse (nginx, HAProxy) ou la passerelle d'API.
+
+### Ne pas exposer de secrets
+Un secret (clé d'API, jeton, mot de passe de base de données, clé privée) ne doit apparaître :
+• **ni dans le code source** ni dans un dépôt Git : un secret supprimé dans un commit suivant reste dans l'**historique**. Un secret publié une seule fois est compromis : il faut le **révoquer et le remplacer**, pas seulement l'effacer ;
+• **ni dans une URL** (`?api_key=...`) : les URL sont enregistrées dans les journaux des serveurs et des proxys, l'historique du navigateur et parfois l'en-tête `Referer` ; on utilise un en-tête (`Authorization`, `X-API-Key`) ;
+• **ni dans le code d'une application mobile ou d'une page web** : tout ce qui est livré au client peut être extrait ;
+• **ni dans les messages d'erreur ou les journaux** : on masque les jetons dans les journaux.
+Côté serveur, on ne stocke pas les clés d'API en clair : on garde leur **empreinte** (hash), comme pour un mot de passe, et on compare en temps constant (`secrets.compare_digest` en Python). Chaque clé a une **portée** limitée (lecture seule, une seule ressource), une **date d'expiration** et peut être révoquée seule. Les outils d'analyse des dépôts (comme le secret scanning de GitHub ou gitleaks) détectent les secrets poussés par erreur.
+
+### Le Top 10 API de l'OWASP (édition 2023)
+L'OWASP publie la liste des risques les plus fréquents dans les API. Les trois premiers concernent le contrôle d'accès :
+| Rang | Risque | Exemple |
+|---|---|---|
+| API1 | Autorisation au niveau de l'objet défaillante (BOLA) | l'élève connecté lit `GET /v1/notes/4512`, qui appartient à un autre élève, juste en changeant le numéro |
+| API2 | Authentification défaillante | pas de limite sur `/login`, jetons qui n'expirent jamais |
+| API3 | Autorisation au niveau des propriétés défaillante | la réponse contient des champs privés, ou le client peut envoyer `"role": "admin"` et le serveur l'enregistre (affectation de masse) |
+| API4 | Consommation de ressources sans restriction | pas de pagination, `limit` sans plafond, pas de limitation de débit |
+| API5 | Autorisation au niveau des fonctions défaillante | un compte simple appelle `DELETE /v1/utilisateurs/3` réservé aux administrateurs |
+| API6 | Accès sans restriction à des flux métier sensibles | un robot réserve tous les créneaux ou tout le matériel |
+| API7 | Falsification de requête côté serveur (SSRF) | l'API télécharge une URL fournie par le client, qui vise `http://169.254.169.254/` ou un serveur interne |
+| API8 | Mauvaise configuration de sécurité | traces de pile renvoyées, CORS ouvert à tous, HTTPS absent |
+| API9 | Mauvaise gestion de l'inventaire | une vieille `/v0` oubliée, sans contrôle, toujours en ligne |
+| API10 | Consommation non sûre d'API tierces | faire une confiance aveugle aux données reçues d'un autre service |
+
+La parade à API1 tient en une phrase : **à chaque requête, le serveur vérifie que l'utilisateur authentifié a le droit d'accéder à CET objet**. Être connecté ne suffit pas. Des identifiants aléatoires (UUID) compliquent la devinette, mais ne remplacent pas ce contrôle.
+
+Contre API3, le serveur n'accepte que les champs prévus (un modèle d'entrée distinct du modèle stocké, comme `MaterielIn` au chapitre 7) et ne renvoie que les champs utiles.
+
+### Valider tout ce qui entre
+Tout ce qui vient du client est suspect : corps, paramètres, en-têtes. Le serveur vérifie les types, les longueurs, les plages et les formats ; il refuse le reste (`400` ou `422`). Il limite aussi la taille des corps acceptés. Les requêtes SQL se construisent avec des **requêtes paramétrées**, jamais en collant les valeurs reçues dans la chaîne SQL.
+
+### À toi de jouer
+Le lycée a confié son API de réservation de salles à un prestataire. Voici ce que tu observes pendant un test autorisé. Pour chaque point, nomme le problème (avec le risque OWASP quand il y en a un) et propose une correction.
+1. La documentation indique `https://salles.lycee.example/api/v1/reservations?api_key=7f3a...`.
+2. Connecté avec ton compte élève, `GET /api/v1/reservations/881` (une réservation d'un professeur) répond `200` avec le nom et le téléphone du professeur.
+3. `POST /api/v1/reservations` avec `{"salle": "B12", "creneau": "lundi-8h", "valide": true}` crée une réservation directement validée, sans passer par l'administration.
+4. Cent requêtes envoyées en une seconde sur `/api/v1/login` reçoivent toutes une réponse `401`, sans ralentissement.
+5. Le dépôt Git public du prestataire contient un fichier `config.py` supprimé il y a un mois, avec le mot de passe de la base de données.
+6. `GET /api/v0/reservations` répond encore, sans authentification.
+
+### Correction
+1. Clé dans l'URL : elle est enregistrée dans les journaux et l'historique. La passer dans un en-tête (`X-API-Key` ou `Authorization`), et **révoquer** la clé déjà exposée.
+2. **API1 (BOLA)** : le serveur vérifie l'authentification mais pas le droit sur l'objet. Contrôler à chaque lecture que la réservation appartient à l'utilisateur ou qu'il a un rôle qui l'autorise ; ne pas renvoyer le téléphone (API3, données excessives).
+3. **API3 (affectation de masse)** : le serveur accepte un champ qu'il aurait dû ignorer. Le modèle d'entrée ne contient que `salle` et `creneau` ; `valide` est fixé côté serveur, à `false`.
+4. **API2 et API4** : pas de limitation de débit sur la connexion, donc attaque par force brute possible. Limiter par compte et par adresse (par exemple 5 essais par minute), répondre `429` avec `Retry-After`, journaliser et alerter.
+5. Secret dans l'**historique** Git : supprimer le fichier ne suffit pas. Changer immédiatement le mot de passe de la base, vérifier les journaux d'accès, puis nettoyer l'historique et mettre en place une analyse automatique des secrets.
+6. **API9** : version oubliée. La retirer (ou lui appliquer exactement les mêmes contrôles), et tenir un inventaire des versions et des routes, par exemple à partir des documents OpenAPI.
+"""
+
+    codeblock "bash" {
+      title: "Vérifier HTTPS, HSTS et les en-têtes de limitation de débit"
+      code: """
+# Version de TLS négociée et validité du certificat (lignes marquées *)
+curl -sv -o /dev/null https://api.github.com 2>&1 | grep -E 'SSL connection|TLSv|expire date|subject:'
+
+# HSTS : le serveur demande-t-il HTTPS seulement ?
+curl -sI https://github.com | grep -i strict-transport-security
+
+# Quota restant annoncé par l'API (en-têtes propres à GitHub)
+curl -si https://api.github.com/rate_limit | grep -i '^x-ratelimit'
+
+# Chercher des secrets dans tout l'historique d'un dépôt (outil gitleaks)
+gitleaks git -v .
+"""
+    }
+
+    quiz {
+      pick: 5
+      question "Pourquoi une API ne devrait-elle pas se contenter de rediriger http:// vers https:// ?" {
+        - "parce que les redirections sont interdites dans les API"
+        + "parce que la première requête, avec son jeton, est déjà partie en clair"
+        - "parce que la redirection double la charge du serveur"
+        - "parce que HTTPS ne supporte pas les redirections"
+        explanation: "La redirection arrive après que le client a envoyé sa requête complète en clair, en-tête Authorization compris. Refuser http:// fait échouer vite les clients mal configurés, qui seront corrigés."
+      }
+      question "Quelles versions de TLS une API devrait-elle accepter aujourd’hui ?" {
+        - "SSL 3.0 et TLS 1.0, pour la compatibilité"
+        - "TLS 1.0 à TLS 1.3"
+        + "TLS 1.2 et TLS 1.3"
+        - "uniquement TLS 1.1"
+        explanation: "La RFC 8996 a déclaré TLS 1.0 et 1.1 obsolètes. L’ANSSI recommande TLS 1.3 et accepte TLS 1.2 avec des suites robustes. SSL 3.0 est cassé depuis longtemps."
+      }
+      question "Que demande l’en-tête Strict-Transport-Security au navigateur ?" {
+        - "de chiffrer le corps des requêtes deux fois"
+        + "de n’utiliser que HTTPS pour ce domaine pendant la durée max-age"
+        - "de vérifier la signature du JSON"
+        - "de refuser les cookies"
+        explanation: "HSTS (RFC 6797) fait passer automatiquement les accès suivants en HTTPS et interdit de contourner une erreur de certificat, pendant max-age secondes."
+      }
+      question "Un client dépasse son quota. Quelle réponse le serveur doit-il renvoyer ?" {
+        - "403 Forbidden"
+        - "503 Service Unavailable"
+        + "429 Too Many Requests avec Retry-After"
+        - "200 avec un corps vide"
+        explanation: "429 (RFC 6585) signale un dépassement de débit propre à ce client ; Retry-After dit quand revenir. 403 concerne les droits, 503 une indisponibilité générale du service."
+      }
+      question "Un développeur supprime dans un nouveau commit le fichier qui contenait une clé d’API publiée sur un dépôt public. Est-ce suffisant ?" {
+        - "oui, la clé n’est plus visible"
+        - "oui, si le dépôt redevient privé"
+        + "non, la clé reste dans l’historique et doit être révoquée puis remplacée"
+        - "non, il faut aussi renommer le dépôt"
+        explanation: "Les commits précédents conservent le fichier, et des robots parcourent les dépôts publics en permanence. Un secret exposé est compromis : on le révoque d’abord, on nettoie ensuite."
+      }
+      question "Pourquoi éviter de passer une clé d’API dans l’URL (?api_key=) ?" {
+        - "parce que les URL sont limitées à 64 caractères"
+        + "parce que les URL sont enregistrées dans les journaux, l’historique et parfois le Referer"
+        - "parce que HTTPS ne chiffre pas la chaîne de requête"
+        - "parce que les serveurs ignorent la chaîne de requête"
+        explanation: "HTTPS chiffre bien toute l’URL sur le réseau. Le problème est ce qui se passe aux extrémités : journaux de serveurs et de proxys, historique du navigateur, outils de supervision."
+      }
+      question "Connecté en tant qu’élève, tu lis la note d’un autre élève en changeant l’identifiant dans GET /v1/notes/4512. Quel risque OWASP est-ce ?" {
+        - "API4, consommation de ressources sans restriction"
+        + "API1, autorisation au niveau de l’objet défaillante (BOLA)"
+        - "API7, SSRF"
+        - "API9, mauvaise gestion de l’inventaire"
+        explanation: "Le serveur vérifie qui tu es mais pas si cet objet t’appartient. La correction est un contrôle d’autorisation sur chaque objet, à chaque requête."
+      }
+      question "Un client envoie un champ role: admin dans son profil et le serveur l’enregistre. Comment s’appelle ce problème ?" {
+        - "une injection SQL"
+        + "une affectation de masse, liée au risque API3 de l’OWASP"
+        - "une attaque par force brute"
+        - "une falsification de requête côté serveur"
+        explanation: "Le serveur recopie tous les champs reçus dans l’objet stocké. La parade : un modèle d’entrée qui ne contient que les champs modifiables par le client."
+      }
+      question "Comment le serveur doit-il stocker les clés d’API qu’il délivre ?" {
+        - "en clair, pour pouvoir les renvoyer aux clients qui les oublient"
+        + "sous forme d’empreinte (hash), et comparer en temps constant"
+        - "chiffrées avec la même clé que celle du certificat TLS"
+        - "dans un cookie du client"
+        explanation: "Comme un mot de passe, une clé d’API stockée en clair serait volée avec la base. On garde une empreinte ; une clé perdue se régénère, elle ne se renvoie pas."
+      }
+      question "Que permet le seau à jetons (token bucket) en limitation de débit ?" {
+        - "chiffrer les jetons Bearer"
+        + "tolérer de petites rafales tout en limitant le débit moyen"
+        - "distribuer des jetons OAuth 2"
+        - "bloquer définitivement les clients trop rapides"
+        explanation: "Le seau se remplit à vitesse constante jusqu’à une capacité maximale. Un client calme accumule des jetons et peut faire une courte rafale ; un client trop rapide vide le seau et reçoit 429."
+      }
+      question "Une API télécharge l’image dont le client fournit l’URL. Un attaquant donne l’adresse d’un serveur interne. Quel risque OWASP est-ce ?" {
+        - "API2, authentification défaillante"
+        - "API3, autorisation au niveau des propriétés"
+        + "API7, falsification de requête côté serveur (SSRF)"
+        - "API10, consommation non sûre d’API"
+        explanation: "En SSRF, le serveur fait la requête à la place de l’attaquant et atteint des adresses internes. Parade : liste blanche de domaines, refus des adresses privées et de métadonnées, pas de redirection suivie."
+      }
+      question "Une ancienne version /v0 de l’API, oubliée, répond toujours sans authentification. Quel risque OWASP est-ce ?" {
+        - "API5, autorisation au niveau des fonctions"
+        + "API9, mauvaise gestion de l’inventaire"
+        - "API6, flux métier sensibles"
+        - "API8, mauvaise configuration"
+        explanation: "On ne protège pas ce qu’on ne sait pas exposer. Un inventaire à jour des versions et des routes, par exemple issu des documents OpenAPI, permet de retirer les versions abandonnées."
+      }
+      question "Pourquoi ne faut-il jamais placer une clé d’API secrète dans le code JavaScript d’une page web ?" {
+        - "parce que JavaScript ne sait pas envoyer d’en-têtes"
+        + "parce que tout ce qui est livré au navigateur peut être lu par n’importe quel visiteur"
+        - "parce que la clé serait trop longue"
+        - "parce que HTTPS l’effacerait"
+        explanation: "Le code d’une page ou d’une application mobile est entre les mains de l’utilisateur. Les appels qui demandent un secret passent par un serveur qui garde la clé."
+      }
+    }
+  }
+
+  module "synthese-projet" {
+    title: "Chapitre 10 : synthèse, mini-projet API de prêt de matériel"
+    duration: "60min"
+    content: """
+### Le projet
+Le lycée veut remplacer le cahier de prêt de matériel par une petite API, utilisée par un script de l'intendance. Tu vas réunir tout le cours en une heure :
+• HTTP et REST : des ressources, les bons verbes, les bons codes (chapitres 1, 2 et 4) ;
+• curl pour tester chaque route (chapitre 3) ;
+• une clé d'API, lue dans l'environnement (chapitres 5 et 9) ;
+• une pagination plafonnée et un en-tête `Link`, des erreurs au format `application/problem+json` (chapitre 6) ;
+• FastAPI et la documentation OpenAPI générée (chapitre 7) ;
+• un client Python robuste (chapitre 8).
+Tout fonctionne sur ta machine, sur `127.0.0.1` : aucun service extérieur n'est nécessaire.
+
+### Étape 1 : le contrat
+| Méthode | URL | Effet | Succès | Erreurs |
+|---|---|---|---|---|
+| GET | `/v1/materiels?limit=&offset=` | lister, 100 au maximum par page | `200`, `Link`, `X-Total-Count` | `401`, `422` |
+| POST | `/v1/materiels` | créer | `201` + `Location` | `401`, `422` |
+| GET | `/v1/materiels/{id}` | lire | `200` | `401`, `404` |
+| DELETE | `/v1/materiels/{id}` | supprimer | `204` | `401`, `404` |
+Toutes les routes exigent l'en-tête `X-API-Key`. Toutes les erreurs ont le même format (RFC 9457).
+
+### Étape 2 : le serveur
+Crée `pret.py` avec le premier bloc de code. Par rapport au chapitre 7, trois ajouts :
+• `verifier_cle` est une **dépendance** appliquée à toutes les routes du routeur `/v1` ; elle compare la clé reçue à celle de l'environnement avec `secrets.compare_digest`, qui prend le même temps que les chaînes se ressemblent ou non ;
+• `probleme` transforme chaque `HTTPException` en réponse `application/problem+json`, sans aucun détail interne ;
+• `lister` ajoute `X-Total-Count` et un en-tête `Link` `rel="next"` tant qu'il reste des éléments.
+
+### Étape 3 : lancer avec une clé générée
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install "fastapi[standard]" requests
+export PRET_API_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+fastapi dev pret.py
+```
+Sous PowerShell : `$env:PRET_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"`. La clé n'est écrite dans aucun fichier : si tu ouvres un second terminal pour le client, exporte la même valeur (affiche-la avec `echo $PRET_API_KEY` dans le premier).
+
+### Étape 4 : tester chaque route avec curl
+Le second bloc de code donne les commandes et les codes attendus : sans clé, création, lecture, pagination, données invalides, ressource inconnue, suppression.
+
+### Étape 5 : vérifier la documentation
+Ouvre `http://127.0.0.1:8000/docs`. Les quatre routes y figurent avec leurs paramètres et leurs schémas. Le bouton « Try it out » permet de les appeler depuis la page. Dans `/openapi.json`, vérifie que `limit` a bien `"maximum": 100`.
+
+### Étape 6 : le client de l'intendance
+Le troisième bloc de code crée 25 matériels puis relit tout en suivant la pagination. Point important : l'en-tête `Link` de notre API contient une URL **relative** (`/v1/materiels?offset=10&limit=10`) ; `urljoin` la complète avec l'adresse du serveur. Résultat attendu :
+```text
+25 matériels lus, du Portable 01 au Portable 25
+```
+
+### Étape 7 : la revue de sécurité
+Avant toute mise en service, coche cette liste :
+• HTTPS devant l'API (proxy inverse avec un certificat valide), TLS 1.2 minimum, `http://` refusé ;
+• clé générée au hasard, longue, stockée hors du code, révocable ; à terme une clé par utilisateur, avec son empreinte en base et une portée limitée ;
+• autorisation par objet dès qu'il y aura des prêts par personne (risque API1) ;
+• pagination plafonnée (fait) et limitation de débit dans le proxy inverse, avec `429` et `Retry-After` ;
+• modèles d'entrée stricts (fait), aucune trace de pile renvoyée (fait) ;
+• documentation OpenAPI à jour et inventaire des versions.
+
+### À toi de jouer
+1. Réalise les étapes 1 à 6. Note pour chaque commande curl le code obtenu.
+2. Ajoute la ressource **prêt** : `POST /v1/prets` avec `{"materiel_id": 3, "emprunteur": "SIO1"}`. Si le matériel n'existe pas : `404` ; s'il est déjà prêté (`disponible` vaut `false`) : `409`. Sinon `201`, et le matériel passe à `disponible: false`.
+3. Ajoute `POST /v1/prets/{id}/retour`, qui rend le matériel disponible. Cette route est-elle idempotente ? Comment la rendre idempotente ?
+4. Le client de l'intendance tombe parfois sur des `503` pendant les mises à jour du serveur. Que modifies-tu dans le client ?
+5. Ton camarade propose de passer la clé dans l'URL (`?key=...`) « pour que ce soit plus simple dans le navigateur ». Que lui réponds-tu ?
+
+### Correction
+1. Codes attendus : sans clé `401` ; création `201` avec `location: /v1/materiels/1` ; lecture `200` ; `limit=2` → `200` avec `link: </v1/materiels?offset=2&limit=2>; rel="next"` ; `limit=500` → `422` ; nom vide → `422` ; identifiant 99 → `404` en `application/problem+json` ; suppression `204`, puis `404` au second essai.
+2. Un modèle `PretIn` (`materiel_id: int`, `emprunteur: str = Field(min_length=1, max_length=40)`) ; dans la fonction : `m = stock.get(donnees.materiel_id)` ; si `m is None` → `HTTPException(404, "Matériel introuvable")` ; si `not m.disponible` → `HTTPException(409, "Matériel déjà prêté")` ; sinon `m.disponible = False`, enregistrer le prêt, `status_code=201` et un en-tête `Location: /v1/prets/{id}`. `409 Conflict` est le bon code : la requête est correcte, mais elle contredit l'état actuel de la ressource.
+3. Telle quelle, la route est un POST (non idempotent par définition), même si son effet (rendre disponible) ne change plus rien au second appel. On peut la remplacer par `PUT /v1/prets/{id}/statut` avec `{"statut": "rendu"}` : envoyer deux fois la même représentation donne le même état, ce qui est idempotent, et un client peut la réessayer sans risque.
+4. Ajouter un `HTTPAdapter` avec `Retry(total=4, backoff_factor=1, status_forcelist=[502, 503, 504], allowed_methods={"GET"})` comme au chapitre 8, et un `timeout` sur chaque appel. Les POST de création ne sont pas réessayés automatiquement (risque de doublon), sauf à ajouter une clé d'idempotence côté serveur.
+5. Non : une clé dans l'URL est enregistrée dans les journaux du serveur et du proxy, dans l'historique du navigateur, et peut partir dans l'en-tête `Referer`. On garde l'en-tête `X-API-Key`. Pour tester depuis un navigateur, la page `/docs` permet de renseigner la clé (après avoir déclaré le schéma de sécurité, par exemple avec `APIKeyHeader` de FastAPI).
+
+### Pour aller plus loin
+• RFC 9110, HTTP Semantics, IETF : https://www.rfc-editor.org/rfc/rfc9110
+• RFC 6749, The OAuth 2.0 Authorization Framework, et RFC 6750, Bearer Token Usage, IETF : https://www.rfc-editor.org/rfc/rfc6749
+• RFC 9457, Problem Details for HTTP APIs, IETF : https://www.rfc-editor.org/rfc/rfc9457
+• OpenAPI Specification v3.2.0, OpenAPI Initiative : https://spec.openapis.org/oas/v3.2.0.html
+• OWASP API Security Top 10 (édition 2023), OWASP Foundation : https://owasp.org/API-Security/
+• Recommandations de sécurité relatives à TLS, ANSSI : https://cyber.gouv.fr/publications/recommandations-de-securite-relatives-tls
+"""
+
+    codeblock "python" {
+      title: "pret.py : l'API complète (clé d'API, pagination, erreurs RFC 9457)"
+      code: """
+import os
+import secrets
+
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+CLE = os.environ["PRET_API_KEY"]  # la clé vient de l'environnement, jamais du code
+
+app = FastAPI(title="Prêt de matériel du lycée", version="1.0.0")
+
+
+class MaterielIn(BaseModel):
+    nom: str = Field(min_length=1, max_length=80)
+    categorie: str = Field(min_length=1, max_length=40)
+
+
+class Materiel(MaterielIn):
+    id: int
+    disponible: bool = True
+
+
+stock: dict[int, Materiel] = {}
+compteur = 0
+
+
+@app.exception_handler(HTTPException)
+async def probleme(request: Request, exc: HTTPException):
+    # toutes les erreurs au format RFC 9457, sans détail interne
+    return JSONResponse(
+        status_code=exc.status_code,
+        media_type="application/problem+json",
+        content={"title": exc.detail, "status": exc.status_code, "instance": request.url.path},
+        headers=exc.headers,
+    )
+
+
+def verifier_cle(x_api_key: str | None = Header(default=None)):
+    if x_api_key is None or not secrets.compare_digest(x_api_key, CLE):
+        raise HTTPException(status_code=401, detail="Clé d'API absente ou invalide")
+
+
+v1 = APIRouter(prefix="/v1", dependencies=[Depends(verifier_cle)])
+
+
+@v1.get("/materiels")
+def lister(response: Response, limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0)) -> list[Materiel]:
+    tous = sorted(stock.values(), key=lambda m: m.id)
+    response.headers["X-Total-Count"] = str(len(tous))
+    if offset + limit < len(tous):
+        response.headers["Link"] = f'</v1/materiels?offset={offset + limit}&limit={limit}>; rel="next"'
+    return tous[offset:offset + limit]
+
+
+@v1.post("/materiels", status_code=201)
+def creer(donnees: MaterielIn, response: Response) -> Materiel:
+    global compteur
+    compteur += 1
+    m = Materiel(id=compteur, **donnees.model_dump())
+    stock[m.id] = m
+    response.headers["Location"] = f"/v1/materiels/{m.id}"
+    return m
+
+
+@v1.get("/materiels/{materiel_id}")
+def lire(materiel_id: int) -> Materiel:
+    if materiel_id not in stock:
+        raise HTTPException(status_code=404, detail="Matériel introuvable")
+    return stock[materiel_id]
+
+
+@v1.delete("/materiels/{materiel_id}", status_code=204)
+def supprimer(materiel_id: int) -> None:
+    if stock.pop(materiel_id, None) is None:
+        raise HTTPException(status_code=404, detail="Matériel introuvable")
+
+
+app.include_router(v1)
+"""
+    }
+
+    codeblock "bash" {
+      title: "Tester chaque route avec curl (codes attendus en commentaire)"
+      code: """
+API=http://127.0.0.1:8000
+K="X-API-Key: $PRET_API_KEY"
+
+curl -i $API/v1/materiels                                   # 401, application/problem+json
+curl -i -X POST $API/v1/materiels -H "$K" -H 'Content-Type: application/json' \
+     -d '{"nom": "Portable 01", "categorie": "portable"}'   # 201, location: /v1/materiels/1
+curl -i $API/v1/materiels/1 -H "$K"                         # 200
+curl -i "$API/v1/materiels?limit=2" -H "$K"                 # 200, link: ... rel="next" s'il y a plus de 2 éléments
+curl -i "$API/v1/materiels?limit=500" -H "$K"               # 422, limit plafonné à 100
+curl -i -X POST $API/v1/materiels -H "$K" -H 'Content-Type: application/json' \
+     -d '{"nom": "", "categorie": "portable"}'              # 422, string_too_short
+curl -i $API/v1/materiels/99 -H "$K"                        # 404, application/problem+json
+curl -i -X DELETE $API/v1/materiels/1 -H "$K"               # 204, sans corps
+curl -i -X DELETE $API/v1/materiels/1 -H "$K"               # 404
+"""
+    }
+
+    codeblock "python" {
+      title: "client_pret.py : créer 25 matériels puis tout relire page par page"
+      code: """
+import os
+from urllib.parse import urljoin
+
+import requests
+
+BASE = os.environ.get("PRET_API_URL", "http://127.0.0.1:8000")
+session = requests.Session()
+session.headers["X-API-Key"] = os.environ["PRET_API_KEY"]
+
+
+def creer(nom, categorie):
+    r = session.post(f"{BASE}/v1/materiels", json={"nom": nom, "categorie": categorie}, timeout=5)
+    r.raise_for_status()
+    return r.json()
+
+
+def tout_lister(taille=10):
+    url = f"{BASE}/v1/materiels?limit={taille}"
+    while url:
+        r = session.get(url, timeout=5)
+        r.raise_for_status()
+        yield from r.json()
+        suivant = r.links.get("next")
+        url = urljoin(BASE, suivant["url"]) if suivant else None  # le Link est relatif
+
+
+for i in range(1, 26):
+    creer(f"Portable {i:02d}", "portable")
+materiels = list(tout_lister())
+print(len(materiels), "matériels lus, du", materiels[0]["nom"], "au", materiels[-1]["nom"])
+"""
+    }
+
+    quiz {
+      pick: 10
+      question "Dans le projet, quelle requête crée un matériel ?" {
+        - "GET /v1/materiels/creer?nom=Portable"
+        + "POST /v1/materiels avec un corps JSON"
+        - "PUT /v1/materiels avec un corps vide"
+        - "PATCH /v1/materiels/0"
+        explanation: "On crée dans une collection avec POST, le serveur choisit l’identifiant. GET ne doit jamais créer quoi que ce soit, et PUT sert à remplacer une ressource dont on connaît l’URL."
+      }
+      question "Après une création réussie, que renvoie l’API du projet ?" {
+        - "200 et un corps vide"
+        + "201, un en-tête Location vers la nouvelle ressource et sa représentation"
+        - "204 et l’identifiant dans un cookie"
+        - "302 vers la liste"
+        explanation: "201 Created indique qu’une ressource a été créée ; Location donne son URL. Renvoyer la représentation évite au client un GET supplémentaire."
+      }
+      question "Une requête sans en-tête X-API-Key reçoit 401. Que signifie ce code ?" {
+        - "le client est authentifié mais n’a pas les droits"
+        + "l’authentification est absente ou invalide"
+        - "la ressource n’existe pas"
+        - "le serveur est surchargé"
+        explanation: "401 Unauthorized concerne l’authentification : qui es-tu ? 403 Forbidden concerne l’autorisation : tu es connu, mais tu n’as pas le droit."
+      }
+      question "Pourquoi comparer la clé reçue avec secrets.compare_digest plutôt qu’avec == ?" {
+        - "parce que == ne fonctionne pas sur les chaînes longues"
+        + "parce que le temps de comparaison ne dépend pas du nombre de caractères identiques"
+        - "parce que compare_digest déchiffre la clé"
+        - "parce que compare_digest vérifie aussi la date d’expiration"
+        explanation: "Une comparaison classique s’arrête au premier caractère différent ; en mesurant les temps de réponse, un attaquant pourrait deviner la clé caractère par caractère. compare_digest prend un temps constant."
+      }
+      question "Dans le projet, d’où vient la valeur de la clé d’API attendue par le serveur ?" {
+        - "d’une constante écrite dans pret.py"
+        - "du paramètre key de l’URL"
+        + "de la variable d’environnement PRET_API_KEY"
+        - "du document openapi.json"
+        explanation: "os.environ lit la clé au démarrage ; elle n’est écrite dans aucun fichier du projet. Si la variable manque, le serveur refuse de démarrer, ce qui évite une API ouverte par erreur."
+      }
+      question "GET /v1/materiels?limit=2 répond avec link: </v1/materiels?offset=2&limit=2>; rel=next. Que doit faire le client ?" {
+        - "s’arrêter, il a tout reçu"
+        + "demander l’URL indiquée pour obtenir la page suivante"
+        - "recalculer lui-même offset=1"
+        - "renvoyer la même requête avec limit=4"
+        explanation: "La présence de rel=next signale qu’il reste des éléments. Le client suit l’URL fournie, sans reconstruire les paramètres lui-même ; il s’arrête quand next disparaît."
+      }
+      question "Le client Python utilise urljoin(BASE, suivant[url]). Pourquoi ?" {
+        - "pour chiffrer l’URL"
+        + "parce que l’URL de l’en-tête Link est relative et doit être complétée par l’adresse du serveur"
+        - "pour supprimer les paramètres de pagination"
+        - "parce que requests refuse les URL de plus de 100 caractères"
+        explanation: "Le serveur renvoie /v1/materiels?offset=10&limit=10, sans schéma ni hôte. urljoin produit http://127.0.0.1:8000/v1/materiels?offset=10&limit=10."
+      }
+      question "GET /v1/materiels?limit=500 répond 422. Est-ce un bogue ?" {
+        - "oui, le serveur aurait dû renvoyer 500 éléments"
+        - "oui, il aurait fallu renvoyer 400"
+        + "non, c’est le plafond voulu pour éviter l’épuisement des ressources"
+        - "non, 422 signifie que la base est vide"
+        explanation: "limit est validé entre 1 et 100. Ce plafond protège contre le risque API4 de l’OWASP (consommation de ressources sans restriction)."
+      }
+      question "Quel type de média l’API du projet utilise-t-elle pour ses erreurs ?" {
+        - "text/plain"
+        - "application/error+json"
+        + "application/problem+json"
+        - "text/html"
+        explanation: "La fonction probleme renvoie le format de la RFC 9457, avec title, status et instance. Le client sait que toutes les erreurs ont la même forme."
+      }
+      question "Un prêt est demandé pour un matériel déjà prêté. Quel code renvoyer ?" {
+        - "400 Bad Request"
+        - "404 Not Found"
+        + "409 Conflict"
+        - "500 Internal Server Error"
+        explanation: "La requête est bien formée et le matériel existe, mais elle contredit l’état actuel de la ressource : c’est un conflit. 404 tromperait le client, 500 signalerait une panne du serveur."
+      }
+      question "Le second DELETE /v1/materiels/1 répond 404. Que peut-on en conclure ?" {
+        - "le premier DELETE a échoué"
+        + "la ressource avait déjà été supprimée ; l’état du serveur n’a pas changé"
+        - "DELETE n’est pas idempotent"
+        - "la clé d’API a expiré"
+        explanation: "La ressource n’existe plus depuis le premier appel. DELETE reste idempotent : l’effet sur le serveur est le même, seul le code de réponse change."
+      }
+      question "Quelle adresse donne le document OpenAPI brut généré par FastAPI ?" {
+        - "/docs"
+        - "/redoc"
+        + "/openapi.json"
+        - "/swagger.yaml"
+        explanation: "/openapi.json est le document lui-même ; /docs et /redoc sont deux pages qui l’affichent (Swagger UI et ReDoc)."
+      }
+      question "Le client de l’intendance reçoit parfois 503 pendant les mises à jour. Quelle stratégie choisir pour les GET ?" {
+        - "réessayer immédiatement en boucle jusqu’à réussir"
+        + "réessayer quelques fois avec une attente croissante, en respectant Retry-After"
+        - "abandonner et supprimer les données locales"
+        - "passer en http:// pour aller plus vite"
+        explanation: "503 est temporaire. Quelques essais espacés (attente exponentielle, un peu de hasard) suffisent ; une boucle sans pause aggrave la surcharge."
+      }
+      question "Pourquoi ne pas réessayer automatiquement un POST /v1/prets qui a expiré sans réponse ?" {
+        - "parce que POST est toujours plus lent"
+        + "parce que le prêt a peut-être été enregistré et un second POST créerait un doublon"
+        - "parce que le serveur refuse les POST répétés"
+        - "parce que requests ne le permet pas"
+        explanation: "Un délai dépassé ne dit pas si le serveur a traité la requête. POST n’est pas idempotent : on vérifie l’état ou on utilise une clé d’idempotence avant de rejouer."
+      }
+      question "Dans le projet, que se passe-t-il si un client envoie un champ disponible: false dans le corps du POST de création ?" {
+        - "le matériel est créé indisponible"
+        + "le champ est ignoré, car le modèle d’entrée MaterielIn ne le contient pas"
+        - "le serveur plante avec 500"
+        - "le serveur répond 403"
+        explanation: "Pydantic ne garde que les champs déclarés dans MaterielIn ; disponible est fixé par le serveur. C’est la protection contre l’affectation de masse (risque API3)."
+      }
+      question "Quel en-tête permet de connaître le nombre total de matériels dans le projet ?" {
+        - "Content-Length"
+        + "X-Total-Count"
+        - "Link"
+        - "Retry-After"
+        explanation: "X-Total-Count est un en-tête courant mais non normalisé, ajouté par la fonction lister. Content-Length donne la taille du corps en octets, pas le nombre d’éléments."
+      }
+      question "Avant la mise en service, que faut-il placer devant l’API pour les échanges avec les postes de l’intendance ?" {
+        - "un serveur FTP"
+        + "un proxy inverse en HTTPS avec un certificat valide"
+        - "une redirection vers http://"
+        - "un fichier robots.txt"
+        explanation: "Le serveur de développement parle en HTTP sur 127.0.0.1. En service, un proxy inverse termine TLS, peut limiter le débit et refuse les accès en clair."
+      }
+      question "Une future version donne à chaque professeur sa propre clé. Que doit vérifier le serveur sur GET /v1/prets/42 ?" {
+        - "seulement que la clé est valide"
+        + "que la clé est valide ET que le professeur a le droit de voir le prêt 42"
+        - "que l’identifiant 42 est un nombre pair"
+        - "que la requête vient du réseau du lycée"
+        explanation: "S’authentifier ne donne pas accès à tous les objets. Sans contrôle par objet, n’importe quel professeur lirait les prêts des autres : c’est le risque API1 (BOLA)."
+      }
+      question "Ton camarade veut passer la clé dans l’URL pour tester dans le navigateur. Quel est le meilleur argument contre ?" {
+        - "les navigateurs suppriment les paramètres d’URL"
+        + "l’URL et donc la clé seront enregistrées dans les journaux et l’historique"
+        - "FastAPI ne lit pas la chaîne de requête"
+        - "la clé dépasserait la taille maximale d’une URL"
+        explanation: "Une URL laisse des traces partout : journaux du serveur et du proxy, historique, Referer. La page /docs permet de tester en fournissant la clé dans l’en-tête."
+      }
+      question "Quelle commande génère une clé d’API aléatoire adaptée au projet ?" {
+        - "echo cle123"
+        - "date +%s"
+        + "python3 -c ’import secrets; print(secrets.token_urlsafe(32))’"
+        - "python3 -c ’import random; print(random.randint(0, 9999))’"
+        explanation: "Le module secrets utilise le générateur aléatoire du système, prévu pour la cryptographie ; 32 octets donnent une clé impossible à deviner. random n’est pas fait pour la sécurité, et un horodatage se devine."
+      }
+    }
+  }
+}
