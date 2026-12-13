@@ -137,24 +137,28 @@ TDC_STR = r'"((?:[^"\\]|\\.)*)"'
 
 
 def tdc_field(block, key):
-    m = re.search(r"^\s+" + key + r":\s*" + TDC_STR, block, re.M)
+    m = re.search(r"^\s+" + key + r":\s*" + TDC_STR, block, re.MULTILINE)
     return json.loads('"' + m.group(1) + '"') if m else ""
 
 
 def parse_tdc(path):
     text = path.read_text(encoding="utf-8")
-    m = re.search(r'^course\s+"([^"]+)"\s*\{', text, re.M)
+    m = re.search(r'^course\s+"([^"]+)"\s*\{', text, re.MULTILINE)
     if not m:
         errors.append(f"{path.name}: no course block")
         return None
-    starts = [x.start() for x in re.finditer(r"^  module\s+\"", text, re.M)]
+    starts = [x.start() for x in re.finditer(r"^  module\s+\"", text, re.MULTILINE)]
     head = text[m.end(): starts[0] if starts else len(text)]
-    desc = re.search(r'description:\s*"""\n?(.*?)"""', head, re.S)
-    kw = re.search(r"^\s+keywords:\s*(\[.*\])\s*$", head, re.M)
+    desc = re.search(r'description:\s*"""\n?(.*?)"""', head, re.DOTALL)
+    kw = re.search(r"^\s+keywords:\s*(\[.*\])\s*$", head, re.MULTILINE)
     modules = []
     for i, s in enumerate(starts):
         block = text[s: starts[i + 1] if i + 1 < len(starts) else len(text)]
-        mid = re.match(r'  module\s+"([^"]+)"', block).group(1)
+        mm = re.match(r'  module\s+"([^"]+)"', block)
+        if not mm:  # module sans nom entre guillemets : signalé au lieu de planter
+            errors.append(f"{path.name}: module {i + 1} sans nom")
+            continue
+        mid = mm.group(1)
         modules.append({"id": mid, "title": tdc_field(block, "title"), "duration": tdc_field(block, "duration")})
     return {
         "id": m.group(1),
@@ -165,7 +169,7 @@ def parse_tdc(path):
         "duration": tdc_field(head, "duration"),
         "keywords": json.loads(kw.group(1)) if kw else [],
         "modules": modules,
-        "questions": len(re.findall(r"^\s+question\s", text, re.M)),
+        "questions": len(re.findall(r"^\s+question\s", text, re.MULTILINE)),
     }
 
 
@@ -219,7 +223,7 @@ def inline(s, ctx):
 
 
 def slugify(s):
-    s = re.sub(r"[^\w\s-]", "", s.lower(), flags=re.U)
+    s = re.sub(r"[^\w\s-]", "", s.lower(), flags=re.UNICODE)
     return re.sub(r"[\s_]+", "-", s).strip("-")
 
 
