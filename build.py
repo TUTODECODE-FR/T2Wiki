@@ -212,6 +212,9 @@ def inline(s, ctx):
 
     def link(m):
         url = m.group(2)
+        scheme = re.match(r"([a-zA-Z][a-zA-Z0-9+.-]*):", url)
+        if url.startswith("//") or (scheme and scheme.group(1).lower() not in ("http", "https", "mailto")):
+            return m.group(1)
         ext = url.startswith(("http://", "https://"))
         attrs = ' class="ext" rel="noopener"' if ext else ""
         return f'<a href="{html.escape(url)}"{attrs}>{m.group(1)}</a>'
@@ -421,6 +424,7 @@ def page_html(lang, root, title, body, *, alt_url=None, lic="wiki", desc="", edi
 <html lang="{lang}">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)} — T2Wiki</title>
 <meta name="description" content="{html.escape(desc or t['tagline'])}">
@@ -777,7 +781,9 @@ def build():
 
     # 6. Root: language choice (French by default).
     write("index.html", """<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><title>T2Wiki — TUTODECODE</title>
+<html lang="fr"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>T2Wiki — TUTODECODE</title>
 <meta http-equiv="refresh" content="0; url=fr/index.html">
 <link rel="stylesheet" href="static/style.css"></head>
 <body><main id="main"><h1>T2Wiki</h1>
