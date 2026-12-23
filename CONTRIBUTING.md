@@ -1,6 +1,6 @@
 # Contribuer à T2WIKI
 
-Merci de contribuer au wiki pédagogique TUTODECODE ! Ce document décrit le workflow de contribution.
+Ce document décrit le workflow de contribution au wiki pédagogique TUTODECODE.
 
 ## Principe général
 
@@ -10,13 +10,13 @@ Merci de contribuer au wiki pédagogique TUTODECODE ! Ce document décrit le wor
 
 1. **Forkez** le dépôt (ou créez une branche si vous êtes membre de l'organisation).
 2. **Créez une branche** depuis `main` avec un préfixe explicite :
-   - `fiche/<sujet>` — nouvelle fiche ou refonte de contenu (ex. `fiche/vlan-basics`)
-   - `fix/<sujet>` — correction de contenu ou de bug (ex. `fix/typo-fiche-dns`)
-   - `feat/<sujet>` — évolution du site (ex. `feat/recherche-fiches`)
-   - `chore/<sujet>` — maintenance, dépendances, CI
+   - `fiche/<sujet>` : nouvelle fiche ou refonte de contenu (ex. `fiche/vlan-basics`)
+   - `fix/<sujet>` : correction de contenu ou de bug (ex. `fix/typo-fiche-dns`)
+   - `feat/<sujet>` : évolution du site (ex. `feat/recherche-fiches`)
+   - `chore/<sujet>` : maintenance, dépendances, CI
 3. **Commitez** vos changements (voir [Signature DCO](#signature-dco-obligatoire)).
 4. **Ouvrez une Merge Request** vers `main` en utilisant le [template par défaut](.gitlab/merge_request_templates/default.md). Décrivez le *quoi* et le *pourquoi*, liez l'issue concernée (`Closes #123`).
-5. **Vérifiez la CI** : les jobs `lint` et `build` doivent être verts.
+5. **Vérifiez la CI** : le job `build` doit être vert.
 6. **Revue** : un mainteneur relit le contenu (exactitude pédagogique, ton, sources) et le code le cas échéant. Répondez aux commentaires en poussant des commits supplémentaires sur la même branche.
 7. **Merge** : effectué par un mainteneur après validation (squash si l'historique est bruité).
 

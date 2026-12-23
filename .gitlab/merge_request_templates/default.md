@@ -6,7 +6,7 @@
 
 - [ ] Nouvelle fiche / contenu
 - [ ] Correction de contenu (faute, imprécision, mise à jour)
-- [ ] Fonctionnalité du site (Vue.js)
+- [ ] Fonctionnalité du site
 - [ ] Correction de bug du site
 - [ ] CI / outillage / documentation
 
@@ -18,7 +18,7 @@
 
 - [ ] Ma branche part de `main` à jour et suit la convention de nommage (`fiche/`, `fix/`, `feat/`, `chore/`)
 - [ ] `python3 build.py` passe (aucun lien cassé)
-- [ ] Chaque commit contient mon `Signed-off-by:` (DCO) — et **aucun** trailer `Co-authored-by:` d'outil d'IA
+- [ ] Chaque commit contient mon `Signed-off-by:` (DCO), et **aucun** trailer `Co-authored-by:` d'outil d'IA
 - [ ] Contenu : français, sources citées, ton pédagogique respecté
 - [ ] J'ai vérifié le rendu des fiches modifiées en local (`python3 build.py --serve`)
 
