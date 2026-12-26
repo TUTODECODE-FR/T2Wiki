@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://tutodecode.org"><img src="static/logos/tutodecode.png" width="112" height="112" alt="T2Wiki"></a>
+<a href="https://tutodecode.org"><img src="docs/images/banniere.jpg" width="100%" alt="T2Wiki : Chaque logiciel et chaque notion, expliqués"></a>
 
 <h1>TUTODECODE / T2Wiki</h1>
 
